@@ -6,7 +6,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use vulcan2_core::keys::{Key, GRID_H, GRID_W, KEYS};
-use vulcan2_core::lighting::Rgb;
 
 #[derive(Default)]
 pub struct Model {
@@ -14,7 +13,8 @@ pub struct Model {
     pub enabled: Option<Vec<&'static str>>,
     pub selected: Option<&'static str>,
     /// Farbe je LED-Nummer (Beleuchtungsseite)
-    pub colors: Option<Vec<Rgb>>,
+    /// Leuchtfarbe je LED-Nummer, 0..1 mit Helligkeit (Beleuchtungsseite)
+    pub colors: Option<Vec<[f32; 3]>>,
     /// abweichende Beschriftung je Taste (z. B. die Belegung)
     pub overrides: HashMap<&'static str, String>,
 }
@@ -105,8 +105,42 @@ fn draw(cr: &cairo::Context, w: f64, h: f64, m: &Model, geom: &Cell<(f64, f64, f
     cr.set_source_rgba(1.0, 1.0, 1.0, 0.16);
     let _ = cr.stroke();
 
+    // Erst der Schein zwischen den Tasten, dann die Kappen darüber
+    if let Some(colors) = &m.colors {
+        for k in KEYS {
+            if let Some(c) = k.led.and_then(|l| colors.get(l as usize)) {
+                draw_glow(cr, k, scale, ox, oy, *c);
+            }
+        }
+    }
     for k in KEYS {
         draw_key(cr, k, scale, ox, oy, m);
+    }
+}
+
+fn led_of(m: &Model, k: &Key) -> Option<[f32; 3]> {
+    m.colors
+        .as_ref()
+        .and_then(|c| k.led.and_then(|l| c.get(l as usize)).copied())
+}
+
+/// Weicher Lichthof: mehrere wachsende, transparente Flächen in LED-Farbe
+fn draw_glow(cr: &cairo::Context, k: &Key, s: f64, ox: f64, oy: f64, c: [f32; 3]) {
+    let lum = c.iter().cloned().fold(0.0f32, f32::max) as f64;
+    if lum < 0.02 {
+        return;
+    }
+    let (x, y, w, h) = (
+        ox + k.x as f64 * s,
+        oy + k.y as f64 * s,
+        k.w as f64 * s,
+        k.h as f64 * s,
+    );
+    for (grow, a) in [(0.55, 0.10), (0.3, 0.16), (0.1, 0.24)] {
+        let g = grow * s;
+        rounded(cr, x - g, y - g, w + 2.0 * g, h + 2.0 * g, s * 0.9 + g);
+        cr.set_source_rgba(c[0] as f64, c[1] as f64, c[2] as f64, a * lum);
+        let _ = cr.fill();
     }
 }
 
@@ -125,18 +159,8 @@ fn draw_key(cr: &cairo::Context, k: &Key, s: f64, ox: f64, oy: f64, m: &Model) {
         };
 
     rounded(cr, x, y, kw, kh, round);
-    match (&m.colors, k.led) {
-        (Some(c), Some(led)) if (led as usize) < c.len() => {
-            let c = c[led as usize];
-            cr.set_source_rgba(
-                c.r as f64 / 255.0,
-                c.g as f64 / 255.0,
-                c.b as f64 / 255.0,
-                0.85 * alpha,
-            );
-        }
-        _ => cr.set_source_rgba(0.118, 0.125, 0.137, alpha),
-    }
+    // Kappen bleiben dunkel wie beim Gerät, das Licht zeigt sich im Schein und in der Beschriftung
+    cr.set_source_rgba(0.118, 0.125, 0.137, alpha);
     let _ = cr.fill_preserve();
     if selected {
         cr.set_source_rgb(0.9, 0.91, 0.92);
@@ -154,11 +178,19 @@ fn draw_key(cr: &cairo::Context, k: &Key, s: f64, ox: f64, oy: f64, m: &Model) {
     if text.is_empty() {
         return;
     }
-    let on_color = m.colors.is_some();
+    let lit = led_of(m, k);
     let (r, g, b) = if changed {
         (1.0, 0.82, 0.4)
-    } else if on_color {
-        (1.0, 1.0, 1.0)
+    } else if let Some(c) = lit {
+        // Beschriftung leuchtet in LED-Farbe, ausgeschaltete LEDs bleiben als dunkles Grau lesbar
+        let lum = c.iter().cloned().fold(0.0f32, f32::max);
+        if lum < 0.05 {
+            (0.32, 0.33, 0.36)
+        } else {
+            let k = 1.0 / lum.max(0.001);
+            let boost = |v: f32| ((v * k).min(1.0) * (0.35 + 0.65 * lum)) as f64;
+            (boost(c[0]), boost(c[1]), boost(c[2]))
+        }
     } else if enabled {
         (0.9, 0.91, 0.92)
     } else {

@@ -320,7 +320,7 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             color_hint.set_visible(l.effect == Effect::Custom);
             {
                 let mut m = kb.model.borrow_mut();
-                m.colors = colors_matter(l.effect).then(|| l.colors.clone());
+                m.colors = Some(crate::fx::frame(&l, now_secs()));
                 m.enabled = None;
             }
             kb.redraw();
@@ -337,6 +337,24 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
         let r = refresh.clone();
         app.on_change(move || r());
     }
+    // Animation: nur, solange die Seite zu sehen ist und der Effekt sich bewegt
+    {
+        let (app, kb2) = (app.clone(), kb.clone());
+        kb.area.add_tick_callback(move |area, _| {
+            if area.is_mapped() {
+                let l = app.profile().lighting.clone();
+                if crate::fx::animated(l.effect) && l.brightness > 0 {
+                    kb2.model.borrow_mut().colors = Some(crate::fx::frame(&l, now_secs()));
+                    area.queue_draw();
+                }
+            }
+            glib::ControlFlow::Continue
+        });
+    }
     refresh();
     body.upcast()
+}
+
+fn now_secs() -> f64 {
+    glib::monotonic_time() as f64 / 1e6
 }

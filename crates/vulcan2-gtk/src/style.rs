@@ -84,7 +84,7 @@ scale.vk slider {
 }
 .power:checked { border-color: #e6e8eb; }
 
-.swatch { min-width: 26px; min-height: 26px; border-radius: 13px; padding: 0; box-shadow: none; border: 2px solid transparent; }
+.swatch { min-width: 26px; min-height: 26px; border-radius: 999px; padding: 0; box-shadow: none; border: 2px solid transparent; }
 .swatch.active { border-color: #e6e8eb; }
 
 .card { background-color: #16171a; border: 1px solid #222428; border-radius: 6px; padding: 18px; }

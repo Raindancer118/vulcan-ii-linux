@@ -1,6 +1,7 @@
 mod app;
 mod assets;
 mod assign;
+mod fx;
 mod kbview;
 mod light;
 mod macro_dialog;
