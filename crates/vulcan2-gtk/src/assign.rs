@@ -6,6 +6,7 @@ use crate::macro_dialog;
 use gtk::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use vulcan2_core::functions::{self, Category, Runs};
 use vulcan2_core::keys::{self, KEYS};
 use vulcan2_core::macros::MacroLayer;
 use vulcan2_core::profile::Profile;
@@ -120,13 +121,18 @@ struct Item {
     record_macro: bool,
 }
 
-fn function_items(tab: Tab) -> Vec<(&'static str, Vec<Item>)> {
-    let key = |title: String, u: u8| Item {
+/// Auswahl rechts. Normale Tasten im Game Mode lassen sich nur auf Tasten legen (Tabelle 0x06),
+/// Sondertasten und Easy Shift können alles aus dem Katalog.
+fn function_items(tab: Tab, key: &str) -> Vec<(&'static str, Vec<Item>)> {
+    let key_item = |title: String, u: u8| Item {
         search: title.to_lowercase(),
         title,
         action: Some(Action::Key(u)),
         record_macro: false,
     };
+    let only_keys = tab == Tab::Game
+        && !SpecialKind::Fn.keys().contains(&key)
+        && !SpecialKind::MZone.keys().contains(&key);
     let mut groups = Vec::new();
     if tab != Tab::Game {
         groups.push((
@@ -142,7 +148,7 @@ fn function_items(tab: Tab) -> Vec<(&'static str, Vec<Item>)> {
     groups.push((
         "STANDARD",
         (13..=24u8)
-            .map(|n| key(format!("F{n}"), 0x68 + n - 13))
+            .map(|n| key_item(format!("F{n}"), 0x68 + n - 13))
             .collect(),
     ));
     groups.push((
@@ -150,7 +156,7 @@ fn function_items(tab: Tab) -> Vec<(&'static str, Vec<Item>)> {
         KEYS.iter()
             .filter(|k| k.usage != 0 && k.usage != 0xf1)
             .map(|k| {
-                let mut it = key(
+                let mut it = key_item(
                     if k.label.is_empty() {
                         "LEERTASTE".into()
                     } else {
@@ -163,6 +169,31 @@ fn function_items(tab: Tab) -> Vec<(&'static str, Vec<Item>)> {
             })
             .collect(),
     ));
+    if !only_keys {
+        for c in Category::ALL {
+            let items: Vec<Item> = functions::in_category(c)
+                .filter(|f| f.entry[3] != 0x0c)
+                .map(|f| Item {
+                    title: if f.runs == Runs::Host {
+                        format!("{} · PC", f.name)
+                    } else {
+                        f.name.to_string()
+                    },
+                    search: format!(
+                        "{} {} {}",
+                        f.name.to_lowercase(),
+                        f.id,
+                        c.title().to_lowercase()
+                    ),
+                    action: Some(f.action()),
+                    record_macro: false,
+                })
+                .collect();
+            if !items.is_empty() {
+                groups.push((c.title(), items));
+            }
+        }
+    }
     groups.push((
         "SONSTIGES",
         vec![Item {
@@ -301,7 +332,7 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             };
             let current = action(&app.profile(), tab.get(), key);
             let q = search.text().to_lowercase();
-            for (head, items) in function_items(tab.get()) {
+            for (head, items) in function_items(tab.get(), key) {
                 let shown: Vec<_> = items
                     .into_iter()
                     .filter(|i| q.is_empty() || i.search.contains(&q))
@@ -381,7 +412,14 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
                 let (value, kind) = match action(&p, l, key) {
                     Some(Action::Key(u)) => (keys::usage_label(u), "Taste"),
                     Some(Action::Macro(_)) => ("MAKRO".into(), "Makro"),
-                    Some(a @ Action::Raw(_)) => (a.label(), "Werksfunktion"),
+                    Some(a @ Action::Raw(_)) => (
+                        a.label(),
+                        match functions::by_entry(a.entry()) {
+                            Some(f) if f.runs == Runs::Host => "Funktion am PC",
+                            Some(_) => "Funktion",
+                            None => "Werksfunktion",
+                        },
+                    ),
                     Some(a) => (a.label(), ""),
                     None => ("—".into(), "nicht belegbar"),
                 };

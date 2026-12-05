@@ -13,3 +13,4 @@ path = "src/main.rs"
 
 [dependencies]
 vulcan2-core = { path = "../vulcan2-core" }
+libc = "0.2"

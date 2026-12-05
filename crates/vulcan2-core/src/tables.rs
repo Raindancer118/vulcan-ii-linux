@@ -51,13 +51,8 @@ impl Action {
     }
 
     pub fn label(self) -> String {
-        match self {
-            Action::Disabled => "AUS".into(),
-            Action::Key(u) => keys::usage_label(u),
-            Action::Macro(_) => "MAKRO".into(),
-            Action::EasyShift => "EASY SHIFT".into(),
-            Action::Raw(r) => format!("FUNKTION {:02x}/{:02x}", r[2], r[3]),
-        }
+        crate::functions::name_of(self)
+            .unwrap_or_else(|| format!("FUNKTION {:02x}/{:02x}", self.entry()[2], self.entry()[3]))
     }
 }
 

@@ -23,12 +23,13 @@ vulcan2 – ROCCAT Vulcan II unter Linux (inoffiziell)
   export DATEI | import DATEI   Speicher sichern oder zurückholen (JSON)
   effect NAME [--speed S] [--brightness B] [--color #rrggbb]
   key TASTE ZIEL [--layer game|fn|easyshift|standard]
+  functions                     alle belegbaren Funktionen (für ZIEL)
   macro TASTE \"TEXT\" [--layer easyshift|game|fn] [--delay MS]
   show FARBE [TASTE=FARBE…]     Farben sofort zeigen (nichts wird gespeichert)
   off                           zurück zum gespeicherten Effekt
 
 Optionen: --profile N (Standard: aktives Profil). Effekte: aimo, colorwave, fullylit, snake,
-heartbeat, breathe, fadefx, ripple, custom. ZIEL: Tastenname, f13–f24 oder off.
+heartbeat, breathe, fadefx, ripple, custom. ZIEL: Tastenname, f13–f24, off oder eine Funktion (volume-up, profile-2 …).
 Speicher: ~/.local/share/vulcan2/profiles.json";
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -96,9 +97,14 @@ fn target(s: &str) -> Result<Action, String> {
     {
         return Ok(Action::Key(0x68 + n - 13));
     }
+    if let Some(f) = vulcan2_core::functions::by_id(&l) {
+        return Ok(f.action());
+    }
     match keys::by_name(&l) {
         Some(k) if k.usage != 0 => Ok(Action::Key(k.usage)),
-        _ => Err(format!("unbekanntes Ziel: {s}")),
+        _ => Err(format!(
+            "unbekanntes Ziel: {s} (vulcan2 functions zeigt alle Funktionen)"
+        )),
     }
 }
 
@@ -183,6 +189,21 @@ fn run(raw: &[String]) -> Res<()> {
                 "Belegungen aller 5 Profile übernommen -> {}",
                 path.display()
             );
+            return Ok(());
+        }
+        "functions" => {
+            use vulcan2_core::functions::{in_category, Category, Runs};
+            for c in Category::ALL {
+                println!("{}", c.title());
+                for f in in_category(c) {
+                    let pc = if f.runs == Runs::Host {
+                        "  (am PC, braucht vulcan2d)"
+                    } else {
+                        ""
+                    };
+                    println!("  {:<20} {}{pc}", f.id, f.name);
+                }
+            }
             return Ok(());
         }
         "export" => {
@@ -343,6 +364,11 @@ fn run(raw: &[String]) -> Res<()> {
 }
 
 fn main() -> ExitCode {
+    // Wie andere Unix-Werkzeuge still beenden, wenn die Ausgabe abgeschnitten wird (z. B. `| head`)
+    // SAFETY: wird vor allen Threads aufgerufen und setzt nur die Standardbehandlung wieder ein.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
@@ -383,6 +409,8 @@ mod tests {
         assert_eq!(target("f24"), Ok(Action::Key(0x73)));
         assert_eq!(target("off"), Ok(Action::Disabled));
         assert!(target("f25").is_err());
+        assert_eq!(target("volume-up"), Ok(Action::Raw([0, 0, 0x07, 0x03])));
+        assert_eq!(target("profile-2"), Ok(Action::Raw([0, 0, 0x05, 0x08])));
     }
 
     #[test]
