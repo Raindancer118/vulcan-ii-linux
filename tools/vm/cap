@@ -1,0 +1,8 @@
+#!/bin/sh
+# cap start NAME | cap stop NAME  (stop kopiert die pcaps nach ./captures)
+d=$(realpath "$(dirname "$0")")
+case "$1" in
+start) sed "s/^param.*/\$name='$2'/" "$d/capstart.ps1" > "$d/cs.ps1"; T=30000 ~/VMs/win11-tacita/bin/psf "$d/cs.ps1";;
+stop) T=30000 ~/VMs/win11-tacita/bin/psf "$d/capstop.ps1"; mkdir -p "$d/../../captures"
+      for i in 1 2 3 4; do ~/VMs/win11-tacita/bin/g copyfrom --target-directory "$d/../../captures/" "C:\\Users\\tom\\cap\\$2-$i.pcap" 2>/dev/null; done; ls -l "$d/../../captures" | grep "$2";;
+esac
