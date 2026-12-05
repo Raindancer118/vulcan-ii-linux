@@ -2,6 +2,7 @@ mod app;
 mod assets;
 mod assign;
 mod fx;
+mod kb3d;
 mod kbview;
 mod light;
 mod macro_dialog;

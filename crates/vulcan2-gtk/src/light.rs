@@ -2,7 +2,6 @@
 
 use crate::app::App;
 use crate::assets;
-use crate::kbview::KeyboardView;
 use gtk::glib;
 use gtk::prelude::*;
 use std::cell::{Cell, RefCell};
@@ -55,7 +54,7 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
         .vexpand(true)
         .build();
     left.add_css_class("panel");
-    let kb = KeyboardView::new();
+    let kb = crate::kb3d::Keyboard3d::new(Rc::new(RefCell::new(crate::kbview::Model::default())));
     kb.area.set_margin_start(24);
     kb.area.set_margin_end(24);
     kb.area.set_margin_top(24);
