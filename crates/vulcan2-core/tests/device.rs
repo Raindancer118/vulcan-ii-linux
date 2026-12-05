@@ -202,3 +202,28 @@ fn stale_status_02_right_after_a_write_is_not_a_rejection() {
     let mut kb = Vulcan2::new(m);
     kb.write_report(&[0x0c, 0x59, 0x00]).unwrap();
 }
+
+#[test]
+fn misc_settings_light_switch_is_byte_6() {
+    use vulcan2_core::misc::MiscSettings;
+    let raw = [0x0d, 0x10, 0, 0, 0x05, 0x0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut m = MiscSettings::decode(&raw).unwrap();
+    assert!(m.lights_on());
+    m.set_lights(false);
+    assert!(!m.lights_on());
+    let e = m.encode();
+    assert_eq!(e[6], 1);
+    assert_eq!(&e[..6], &raw[..6], "übrige Bytes bleiben");
+    assert!(MiscSettings::decode(&[0x0d, 0x10]).is_none());
+}
+
+#[test]
+fn stale_done_right_after_a_write_is_not_trusted() {
+    // Echte Folge nach einem Makro-Report: erst altes 01, dann 03 (Flash schreibt), dann 01
+    let mut m = MockTransport::default();
+    m.feature_replies.insert(0x04, vec![ready(), ready(), vec![0x04, 0x03, 0, 0], vec![0x04, 0x03, 0, 0], ready()]);
+    let mut kb = Vulcan2::new(m);
+    let t = std::time::Instant::now();
+    kb.write_report(&[0x08, 0x14, 0x04]).unwrap();
+    assert!(t.elapsed() >= std::time::Duration::from_millis(150), "wartet wie Swarm vor der ersten Abfrage");
+}

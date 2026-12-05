@@ -209,6 +209,7 @@ pub fn name_of(a: Action) -> Option<String> {
     }
     match a {
         Action::Key(u) => Some(keys::usage_label(u)),
+        Action::Hotkey(m, u) => Some(format!("{}{}", m.label(), keys::usage_label(u))),
         Action::Macro(_) => Some("MAKRO".into()),
         Action::EasyShift => Some("EASY SHIFT".into()),
         _ => None,

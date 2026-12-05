@@ -1,7 +1,9 @@
 //! Hochlevel-Zugriff auf die Tastatur, unabhängig vom Transport (hidraw oder Mock).
 
 use crate::lighting::{direct_packets, Lighting, Rgb};
+use crate::macros::{Macro, MacroLayer};
 use crate::profile::Profile;
+use crate::tables::Action;
 use crate::protocol::{report, select, Info, PROFILES};
 use std::fmt;
 use std::io;
@@ -55,6 +57,7 @@ const READY_POLLS: usize = 100;
 const READY_DELAY: Duration = Duration::from_millis(25);
 const READ_ATTEMPTS: usize = 4;
 const STATUS_DONE: u8 = 0x01;
+const POST_WRITE_DELAY: Duration = Duration::from_millis(150);
 const STATUS_REJECTED: u8 = 0x02;
 /// So oft muss 0x02 nach einem Schreiben stehen bleiben, bis es als Ablehnung gilt (Swarm wartet 150 ms)
 const REJECT_POLLS: usize = 12;
@@ -133,7 +136,8 @@ impl<T: Transport> Vulcan2<T> {
         self.leave_direct_if_active()?;
         self.wait_ready()?;
         self.transport.set_feature(r)?;
-        // Die ersten Abfragen danach können noch den alten Status zeigen.
+        // Direkt danach meldet die Tastatur oft noch das alte „fertig“; Swarm fragt erst nach 150 ms.
+        sleep(POST_WRITE_DELAY);
         let mut stale = 0;
         for i in 0..READY_POLLS {
             if i > 0 {
@@ -181,12 +185,15 @@ impl<T: Transport> Vulcan2<T> {
         Err(last.unwrap_or(Error::BadReply(id)))
     }
 
-    /// Liest, was die Tastatur von einem Profil herausgibt, und setzt es in `p` ein.
-    /// Game Mode, FN, Caps Lock und Makros gibt sie nicht heraus, die bleiben wie in `p`.
+    /// Liest alle Tabellen und das Licht eines Profils aus der Tastatur und setzt sie in `p` ein.
+    /// Makros und Profilname bleiben wie in `p`.
     pub fn read_profile_into(&mut self, p: &mut Profile) -> Result<(), Error> {
         let slot = p.slot;
         for (code, id, len) in [
             (select::STANDARD_KEYS, 0x06, 134),
+            (select::GAME_KEYS, 0x06, 134),
+            (select::CAPS_LOCK, 0x07, 11),
+            (select::FN, 0x0a, 189),
             (select::MZONE, 0x0b, 53),
             (select::EASY_SHIFT, 0x0c, 89),
             (select::LIGHTING, 0x11, crate::lighting::MODE_LEN),
@@ -200,7 +207,42 @@ impl<T: Transport> Vulcan2<T> {
             }
             p.apply_report(&r).map_err(|_| Error::BadReply(id))?;
         }
+        // Makros der Tasten, die laut Tabellen eins tragen
+        let mut wanted = Vec::new();
+        for (table, layer) in [(&p.easy_shift, MacroLayer::EasyShift), (&p.fn_table, MacroLayer::Fn)] {
+            let fn_half = layer == MacroLayer::Fn;
+            for k in table.kind.keys() {
+                if let Some(Action::Macro(_)) = table.get(k, fn_half) {
+                    if let Some(slot) = Macro::slot_of(k) {
+                        wanted.push((slot, layer));
+                    }
+                }
+            }
+        }
+        for (slot, layer) in wanted {
+            let r = self.read_macro(p.slot, slot, layer)?;
+            p.apply_report(&r).map_err(|_| Error::BadReply(0x08))?;
+        }
         Ok(())
+    }
+
+    /// Liest ein Makro: Auswahl `[04 profil platz ebene]`, dann Report 0x08
+    pub fn read_macro(&mut self, profile: u8, slot: u8, layer: MacroLayer) -> Result<Vec<u8>, Error> {
+        self.leave_direct_if_active()?;
+        for attempt in 0..READ_ATTEMPTS {
+            if attempt > 0 {
+                sleep(READY_DELAY * 4);
+            }
+            self.wait_ready()?;
+            self.transport.set_feature(&[report::STATUS, profile, slot, layer as u8])?;
+            self.wait_ready()?;
+            if let Ok(r) = self.transport.get_feature(0x08, crate::macros::LEN) {
+                if r.len() == crate::macros::LEN {
+                    return Ok(r);
+                }
+            }
+        }
+        Err(Error::BadReply(0x08))
     }
 
     /// Schreibt alle Reports eines Profils in die Tastatur.
@@ -209,6 +251,15 @@ impl<T: Transport> Vulcan2<T> {
             self.write_report(&r)?;
         }
         Ok(())
+    }
+
+    pub fn misc(&mut self) -> Result<crate::misc::MiscSettings, Error> {
+        let r = self.transport.get_feature(crate::misc::ID, crate::misc::LEN)?;
+        crate::misc::MiscSettings::decode(&r).ok_or(Error::BadReply(crate::misc::ID))
+    }
+
+    pub fn write_misc(&mut self, m: &crate::misc::MiscSettings) -> Result<(), Error> {
+        self.write_report(&m.encode())
     }
 
     pub fn active_profile(&mut self) -> Result<u8, Error> {

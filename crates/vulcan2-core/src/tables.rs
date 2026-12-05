@@ -25,8 +25,40 @@ pub enum Action {
     /// Makro der Taste. Das Byte ist bei Swarm 02 für ein frisch zugewiesenes Makro, Bedeutung offen.
     Macro(u8),
     EasyShift,
+    /// Tastenkombination: Modifier-Maske und HID-Usage, die Firmware tippt sie selbst
+    Hotkey(Mods, u8),
     /// Gerätefunktion oder von Swarm in Software ausgeführte Funktion, unverändert übernommen
     Raw([u8; 4]),
+}
+
+/// Modifier eines Hotkeys (Swarm unterscheidet nicht zwischen links und rechts)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Mods(pub u8);
+
+impl Mods {
+    pub const CTRL: Mods = Mods(0x01);
+    pub const SHIFT: Mods = Mods(0x02);
+    pub const ALT: Mods = Mods(0x04);
+    pub const WIN: Mods = Mods(0x08);
+
+    pub fn contains(self, m: Mods) -> bool {
+        self.0 & m.0 == m.0
+    }
+
+    pub fn label(self) -> String {
+        [(Mods::CTRL, "STRG"), (Mods::SHIFT, "SHIFT"), (Mods::ALT, "ALT"), (Mods::WIN, "WIN")]
+            .iter()
+            .filter(|(m, _)| self.contains(*m))
+            .map(|(_, n)| format!("{n}+"))
+            .collect()
+    }
+}
+
+impl std::ops::BitOr for Mods {
+    type Output = Mods;
+    fn bitor(self, o: Mods) -> Mods {
+        Mods(self.0 | o.0)
+    }
 }
 
 impl Action {
@@ -36,6 +68,7 @@ impl Action {
             [0, 0, u, 0x0c] => Action::Key(u),
             [0, 1, m, 7] => Action::Macro(m),
             [0, 0, 0x0b, 0x0a] => Action::EasyShift,
+            [0, m, u, 0x06] => Action::Hotkey(Mods(m), u),
             raw => Action::Raw(raw),
         }
     }
@@ -46,6 +79,7 @@ impl Action {
             Action::Key(u) => [0, 0, u, 0x0c],
             Action::Macro(m) => [0, 1, m, 7],
             Action::EasyShift => [0, 0, 0x0b, 0x0a],
+            Action::Hotkey(m, u) => [0, m.0, u, 0x06],
             Action::Raw(r) => r,
         }
     }

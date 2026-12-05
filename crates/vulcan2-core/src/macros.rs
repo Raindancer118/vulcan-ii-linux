@@ -80,6 +80,15 @@ impl Macro {
         })
     }
 
+    /// Wiederholungen (zweites Kopf-Wort, Swarm: „REPEAT MACRO“)
+    pub fn repeat(&self) -> u16 {
+        self.head[1]
+    }
+
+    pub fn set_repeat(&mut self, n: u16) {
+        self.head[1] = n.max(1);
+    }
+
     pub fn decode(r: &[u8]) -> Result<Macro, ReportError> {
         report::check(r, 0x08, LEN)?;
         let layer = match r[5] {
@@ -99,8 +108,10 @@ impl Macro {
             if a == 0 && b == 0 {
                 break;
             }
-            if a == 0 && b == 1 {
-                pending = Some(u16::from_le_bytes([r[i + 2], r[i + 3]]) as u32 * TICK_MS);
+            // Pause: Einheit 1 = 20 ms, 2 = 50 ms, 3 = 100 ms
+            if a == 0 && (1..=3).contains(&b) {
+                let unit = [0, TICK_MS, 50, 100][b as usize];
+                pending = Some(u16::from_le_bytes([r[i + 2], r[i + 3]]) as u32 * unit);
                 i += 4;
                 continue;
             }

@@ -14,6 +14,9 @@ pub const PROFILES: u8 = 5;
 /// Codes für Report 0x04, die festlegen, was als Nächstes gelesen wird
 pub mod select {
     pub const STANDARD_KEYS: u8 = 0xa0;
+    pub const GAME_KEYS: u8 = 0xa1;
+    pub const CAPS_LOCK: u8 = 0xa2;
+    pub const FN: u8 = 0xa3;
     pub const MZONE: u8 = 0xa4;
     pub const EASY_SHIFT: u8 = 0xa5;
     pub const LIGHTING: u8 = 0xb0;

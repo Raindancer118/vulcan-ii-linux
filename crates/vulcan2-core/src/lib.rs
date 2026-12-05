@@ -5,6 +5,7 @@ pub mod keys;
 pub mod layout;
 pub mod lighting;
 pub mod macros;
+pub mod misc;
 pub mod mock;
 pub mod profile;
 pub mod protocol;

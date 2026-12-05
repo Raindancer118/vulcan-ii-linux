@@ -148,6 +148,15 @@ fn readable_diff(store: &Profile, dev: &Profile) -> Vec<&'static str> {
     if store.standard != dev.standard {
         d.push("normale Belegung");
     }
+    if store.game != dev.game {
+        d.push("Game Mode");
+    }
+    if store.fn_table != dev.fn_table {
+        d.push("FN");
+    }
+    if store.caps != dev.caps {
+        d.push("Caps Lock");
+    }
     if store.mzone != dev.mzone {
         d.push("M-Zone");
     }
