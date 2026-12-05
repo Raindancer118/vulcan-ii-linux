@@ -336,6 +336,7 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             color_hint.clone(),
             picker.clone(),
         );
+        let m_grad = m_grad.clone();
         Rc::new(move || {
             let l = app.profile().lighting.clone();
             up.set(true);
@@ -345,7 +346,8 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             up.set(false);
             srow.set_visible(l.effect.has_speed());
             color_box.set_visible(colors_matter(l.effect));
-            if l.effect != Effect::Custom {
+            // Im Verlaufsmodus zeigt der Wähler das gewählte Ende, nicht die Farbe der ersten LED
+            if l.effect != Effect::Custom && !m_grad.is_active() {
                 if let Some(c) = (0..LED_COUNT)
                     .map(|i| l.led_color(i))
                     .find(|c| *c != Rgb::BLACK)
