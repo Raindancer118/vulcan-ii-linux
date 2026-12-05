@@ -50,6 +50,17 @@ pub fn open(app: &Rc<App>, parent: &impl IsA<gtk::Widget>, key: &'static str, fn
     delay.set_value(40.0);
     delay_row.append(&dl);
     delay_row.append(&delay);
+    let rep_row = gtk::Box::builder().spacing(12).build();
+    let rl = gtk::Label::builder()
+        .label("Wiederholungen")
+        .hexpand(true)
+        .xalign(0.0)
+        .build();
+    rl.add_css_class("hint");
+    let repeat = gtk::SpinButton::with_range(1.0, 255.0, 1.0);
+    repeat.set_value(1.0);
+    rep_row.append(&rl);
+    rep_row.append(&repeat);
     let buttons = gtk::Box::builder()
         .spacing(8)
         .halign(gtk::Align::End)
@@ -67,6 +78,7 @@ pub fn open(app: &Rc<App>, parent: &impl IsA<gtk::Widget>, key: &'static str, fn
         hint.upcast_ref(),
         text.upcast_ref(),
         delay_row.upcast_ref(),
+        rep_row.upcast_ref(),
         buttons.upcast_ref(),
     ] {
         b.append(w);
@@ -95,7 +107,15 @@ pub fn open(app: &Rc<App>, parent: &impl IsA<gtk::Widget>, key: &'static str, fn
             } else {
                 MacroLayer::EasyShift
             };
-            app.edit(|p| p.set_macro(key, layer, &t, events));
+            let n = repeat.value() as u16;
+            app.edit(|p| {
+                let mut reps = p.set_macro(key, layer, &t, events)?;
+                if let Some(m) = p.macro_for(key, layer) {
+                    m.set_repeat(n);
+                    reps[0] = m.encode();
+                }
+                Ok(reps)
+            });
             w.close();
         });
     }

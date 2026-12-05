@@ -12,7 +12,9 @@ pub struct MiscSettings {
 
 impl MiscSettings {
     pub fn decode(r: &[u8]) -> Option<MiscSettings> {
-        (r.len() == LEN && r[0] == ID).then(|| MiscSettings { raw: r.try_into().unwrap() })
+        (r.len() == LEN && r[0] == ID).then(|| MiscSettings {
+            raw: r.try_into().unwrap(),
+        })
     }
 
     pub fn encode(&self) -> Vec<u8> {

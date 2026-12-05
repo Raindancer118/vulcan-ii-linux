@@ -254,19 +254,10 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
         });
     }
     {
-        let (app, ch, up) = (app.clone(), change.clone(), updating.clone());
-        let last = Rc::new(Cell::new(BRIGHTNESS_MAX));
+        let (app, up) = (app.clone(), updating.clone());
         power.connect_toggled(move |b| {
-            if up.get() {
-                return;
-            }
-            let cur = app.profile().lighting.brightness;
-            if !b.is_active() {
-                last.set(cur.max(1));
-                ch(&|l| l.brightness = 0);
-            } else {
-                let v = last.get();
-                ch(&|l| l.brightness = v);
+            if !up.get() {
+                app.set_lights(b.is_active());
             }
         });
     }
@@ -350,7 +341,7 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             up.set(true);
             bright.set_value(l.brightness as f64);
             speed.set_value(l.speed as f64);
-            power.set_active(l.brightness > 0);
+            power.set_active(app.lights_on());
             up.set(false);
             srow.set_visible(l.effect.has_speed());
             color_box.set_visible(colors_matter(l.effect));
@@ -370,7 +361,11 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             color_hint.set_visible(l.effect == Effect::Custom);
             {
                 let mut m = kb.model.borrow_mut();
-                m.colors = Some(crate::fx::frame(&l, now_secs()));
+                m.colors = Some(if app.lights_on() {
+                    crate::fx::frame(&l, now_secs())
+                } else {
+                    vec![[0.0; 3]; LED_COUNT]
+                });
                 m.enabled = None;
             }
             kb.redraw();
@@ -393,7 +388,7 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
         kb.area.add_tick_callback(move |area, _| {
             if area.is_mapped() {
                 let l = app.profile().lighting.clone();
-                if crate::fx::animated(l.effect) && l.brightness > 0 {
+                if crate::fx::animated(l.effect) && l.brightness > 0 && app.lights_on() {
                     kb2.model.borrow_mut().colors = Some(crate::fx::frame(&l, now_secs()));
                     area.queue_draw();
                 }

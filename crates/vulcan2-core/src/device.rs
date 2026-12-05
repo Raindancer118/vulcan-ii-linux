@@ -3,8 +3,8 @@
 use crate::lighting::{direct_packets, Lighting, Rgb};
 use crate::macros::{Macro, MacroLayer};
 use crate::profile::Profile;
-use crate::tables::Action;
 use crate::protocol::{report, select, Info, PROFILES};
+use crate::tables::Action;
 use std::fmt;
 use std::io;
 use std::thread::sleep;
@@ -209,7 +209,10 @@ impl<T: Transport> Vulcan2<T> {
         }
         // Makros der Tasten, die laut Tabellen eins tragen
         let mut wanted = Vec::new();
-        for (table, layer) in [(&p.easy_shift, MacroLayer::EasyShift), (&p.fn_table, MacroLayer::Fn)] {
+        for (table, layer) in [
+            (&p.easy_shift, MacroLayer::EasyShift),
+            (&p.fn_table, MacroLayer::Fn),
+        ] {
             let fn_half = layer == MacroLayer::Fn;
             for k in table.kind.keys() {
                 if let Some(Action::Macro(_)) = table.get(k, fn_half) {
@@ -227,14 +230,20 @@ impl<T: Transport> Vulcan2<T> {
     }
 
     /// Liest ein Makro: Auswahl `[04 profil platz ebene]`, dann Report 0x08
-    pub fn read_macro(&mut self, profile: u8, slot: u8, layer: MacroLayer) -> Result<Vec<u8>, Error> {
+    pub fn read_macro(
+        &mut self,
+        profile: u8,
+        slot: u8,
+        layer: MacroLayer,
+    ) -> Result<Vec<u8>, Error> {
         self.leave_direct_if_active()?;
         for attempt in 0..READ_ATTEMPTS {
             if attempt > 0 {
                 sleep(READY_DELAY * 4);
             }
             self.wait_ready()?;
-            self.transport.set_feature(&[report::STATUS, profile, slot, layer as u8])?;
+            self.transport
+                .set_feature(&[report::STATUS, profile, slot, layer as u8])?;
             self.wait_ready()?;
             if let Ok(r) = self.transport.get_feature(0x08, crate::macros::LEN) {
                 if r.len() == crate::macros::LEN {
@@ -254,7 +263,9 @@ impl<T: Transport> Vulcan2<T> {
     }
 
     pub fn misc(&mut self) -> Result<crate::misc::MiscSettings, Error> {
-        let r = self.transport.get_feature(crate::misc::ID, crate::misc::LEN)?;
+        let r = self
+            .transport
+            .get_feature(crate::misc::ID, crate::misc::LEN)?;
         crate::misc::MiscSettings::decode(&r).ok_or(Error::BadReply(crate::misc::ID))
     }
 

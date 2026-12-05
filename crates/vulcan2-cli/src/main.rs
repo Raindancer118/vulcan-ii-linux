@@ -24,12 +24,14 @@ vulcan2 – ROCCAT Vulcan II unter Linux (inoffiziell)
   effect NAME [--speed S] [--brightness B] [--color #rrggbb]
   key TASTE ZIEL [--layer game|fn|easyshift|standard]
   functions                     alle belegbaren Funktionen (für ZIEL)
-  macro TASTE \"TEXT\" [--layer easyshift|game|fn] [--delay MS]
+  caps easyshift|capslock       Funktion der Feststelltaste im Profil
+  light on|off                  Beleuchtung ein- oder ausschalten
+  macro TASTE \"TEXT\" [--layer easyshift|fn] [--delay MS] [--repeat N]
   show FARBE [TASTE=FARBE…]     Farben sofort zeigen (nichts wird gespeichert)
   off                           zurück zum gespeicherten Effekt
 
 Optionen: --profile N (Standard: aktives Profil). Effekte: aimo, colorwave, fullylit, snake,
-heartbeat, breathe, fadefx, ripple, custom. ZIEL: Tastenname, f13–f24, off oder eine Funktion (volume-up, profile-2 …).
+heartbeat, breathe, fadefx, ripple, custom. ZIEL: Tastenname, f13–f24, off, eine Funktion (volume-up, profile-2 …) oder ein Hotkey (strg+shift+t).
 Speicher: ~/.local/share/vulcan2/profiles.json";
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -99,6 +101,25 @@ fn target(s: &str) -> Result<Action, String> {
     }
     if let Some(f) = vulcan2_core::functions::by_id(&l) {
         return Ok(f.action());
+    }
+    // Hotkey: strg+shift+t, ctrl+c, alt+f4, win+e
+    if l.contains('+') && l.len() > 1 {
+        let parts: Vec<&str> = l.split('+').collect();
+        let (last, mods) = parts.split_last().unwrap();
+        let mut m = vulcan2_core::tables::Mods::default();
+        for p in mods {
+            m = m | match *p {
+                "strg" | "ctrl" => vulcan2_core::tables::Mods::CTRL,
+                "shift" => vulcan2_core::tables::Mods::SHIFT,
+                "alt" => vulcan2_core::tables::Mods::ALT,
+                "win" | "super" => vulcan2_core::tables::Mods::WIN,
+                other => return Err(format!("unbekannter Modifier: {other}")),
+            };
+        }
+        return match target(last)? {
+            Action::Key(u) => Ok(Action::Hotkey(m, u)),
+            _ => Err(format!("Hotkey braucht eine Taste am Ende: {s}")),
+        };
     }
     match keys::by_name(&l) {
         Some(k) if k.usage != 0 => Ok(Action::Key(k.usage)),
@@ -360,10 +381,45 @@ fn run(raw: &[String]) -> Res<()> {
                 l => return Err(format!("unbekannte Ebene: {l}").into()),
             };
             let events = vulcan2_core::macros::type_text(text, delay)?;
-            for r in store.profiles[s as usize].set_macro(&key, layer, text, events)? {
+            let repeat = a
+                .opt("repeat")
+                .map(|r| r.parse::<u16>())
+                .transpose()?
+                .unwrap_or(1);
+            let p = &mut store.profiles[s as usize];
+            let mut reps = p.set_macro(&key, layer, text, events)?;
+            if let Some(m) = p.macro_for(&key, layer) {
+                m.set_repeat(repeat);
+                reps[0] = m.encode();
+            }
+            for r in reps {
                 kb.write_report(&r)?;
             }
             store.save(&path)?;
+        }
+        "caps" => {
+            let s = chosen(&a, &mut kb)?;
+            let act = match a.pos.get(1).map(|x| x.as_str()) {
+                Some("easyshift") => Action::EasyShift,
+                Some("capslock") => Action::Key(0x39),
+                _ => return Err("caps easyshift oder caps capslock".into()),
+            };
+            let p = &mut store.profiles[s as usize];
+            p.caps.set("caps", false, act)?;
+            kb.write_report(&p.caps.encode())?;
+            store.save(&path)?;
+        }
+        "light" => {
+            let mut m = kb.misc()?;
+            match a.pos.get(1).map(|x| x.as_str()) {
+                Some("on") => m.set_lights(true),
+                Some("off") => m.set_lights(false),
+                _ => {
+                    println!("{}", if m.lights_on() { "an" } else { "aus" });
+                    return Ok(());
+                }
+            }
+            kb.write_misc(&m)?;
         }
         "show" => kb.show(&parse_show(&a.pos[1..])?)?,
         "off" => kb.leave_direct()?,
@@ -420,6 +476,11 @@ mod tests {
         assert!(target("f25").is_err());
         assert_eq!(target("volume-up"), Ok(Action::Raw([0, 0, 0x07, 0x03])));
         assert_eq!(target("profile-2"), Ok(Action::Raw([0, 0, 0x05, 0x08])));
+        assert_eq!(
+            target("strg+shift+t"),
+            Ok(Action::Hotkey(vulcan2_core::tables::Mods(0x03), 0x17))
+        );
+        assert!(target("hyper+t").is_err());
     }
 
     #[test]

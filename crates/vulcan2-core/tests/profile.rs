@@ -139,3 +139,17 @@ fn set_macro_writes_macro_then_table_reference() {
         "Enter liegt nicht in Easy Shift"
     );
 }
+
+#[test]
+fn orphaned_macros_are_not_written() {
+    use vulcan2_core::macros::{type_text, MacroLayer};
+    let mut p = Profile::factory(1);
+    p.set_macro("s", MacroLayer::EasyShift, "X", type_text("x", 30).unwrap())
+        .unwrap();
+    assert!(p.reports().iter().any(|r| r[0] == 0x08));
+    p.easy_shift.set("s", false, Action::Key(0x16)).unwrap();
+    assert!(
+        !p.reports().iter().any(|r| r[0] == 0x08),
+        "S trägt kein Makro mehr"
+    );
+}

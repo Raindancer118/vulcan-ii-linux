@@ -177,16 +177,25 @@ fn hotkey_entry_encodes_modifier_mask() {
     use vulcan2_core::tables::{Action, Mods};
     let a = Action::Hotkey(Mods::CTRL | Mods::SHIFT, 0x17);
     assert_eq!(a.entry(), [0x00, 0x03, 0x17, 0x06], "Strg+Shift+T");
-    assert_eq!(Action::from_entry([0, 0x01, 0x06, 0x06]), Action::Hotkey(Mods::CTRL, 0x06));
+    assert_eq!(
+        Action::from_entry([0, 0x01, 0x06, 0x06]),
+        Action::Hotkey(Mods::CTRL, 0x06)
+    );
     assert_eq!(a.label(), "STRG+SHIFT+T");
-    assert_eq!(Action::Hotkey(Mods::ALT | Mods::WIN, 0x3e).label(), "ALT+WIN+F5");
+    assert_eq!(
+        Action::Hotkey(Mods::ALT | Mods::WIN, 0x3e).label(),
+        "ALT+WIN+F5"
+    );
 }
 
 #[test]
 fn macro_delays_in_all_three_units_and_repeat() {
     let mut raw = fx("macro_c");
     // Pause [00 01 4e 00] = 78 x 20 ms auf 50-ms-Einheiten umschreiben: [00 02 1f 00] = 31 x 50 ms
-    let i = raw.windows(4).position(|w| w == [0x00, 0x01, 0x4e, 0x00]).unwrap();
+    let i = raw
+        .windows(4)
+        .position(|w| w == [0x00, 0x01, 0x4e, 0x00])
+        .unwrap();
     raw[i + 1] = 0x02;
     raw[i + 2] = 0x1f;
     raw[0x50] = 3; // dreimal wiederholen
@@ -197,5 +206,8 @@ fn macro_delays_in_all_three_units_and_repeat() {
     // 100-ms-Einheit
     raw[i + 1] = 0x03;
     vulcan2_core::report::seal(&mut raw);
-    assert_eq!(Macro::decode(&raw).unwrap().events[1], MacroEvent::Delay(31 * 100 + 12));
+    assert_eq!(
+        Macro::decode(&raw).unwrap().events[1],
+        MacroEvent::Delay(31 * 100 + 12)
+    );
 }

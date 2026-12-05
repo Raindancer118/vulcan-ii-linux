@@ -114,11 +114,18 @@ fn override_label(p: &Profile, tab: Tab, key: &str) -> Option<String> {
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Dialog {
+    None,
+    Macro,
+    Hotkey,
+}
+
 struct Item {
     title: String,
     search: String,
     action: Option<Action>,
-    record_macro: bool,
+    dialog: Dialog,
 }
 
 /// Auswahl rechts. Normale Tasten im Game Mode lassen sich nur auf Tasten legen (Tabelle 0x06),
@@ -128,12 +135,23 @@ fn function_items(tab: Tab, key: &str) -> Vec<(&'static str, Vec<Item>)> {
         search: title.to_lowercase(),
         title,
         action: Some(Action::Key(u)),
-        record_macro: false,
+        dialog: Dialog::None,
     };
     let only_keys = tab == Tab::Game
         && !SpecialKind::Fn.keys().contains(&key)
         && !SpecialKind::MZone.keys().contains(&key);
     let mut groups = Vec::new();
+    if !only_keys {
+        groups.push((
+            "HOTKEY",
+            vec![Item {
+                title: "TASTENKOMBINATION".into(),
+                search: "hotkey tastenkombination strg shift alt win".into(),
+                action: None,
+                dialog: Dialog::Hotkey,
+            }],
+        ));
+    }
     if tab != Tab::Game {
         groups.push((
             "MAKROS",
@@ -141,7 +159,7 @@ fn function_items(tab: Tab, key: &str) -> Vec<(&'static str, Vec<Item>)> {
                 title: "MAKRO AUFNEHMEN".into(),
                 search: "makro macro".into(),
                 action: None,
-                record_macro: true,
+                dialog: Dialog::Macro,
             }],
         ));
     }
@@ -186,7 +204,7 @@ fn function_items(tab: Tab, key: &str) -> Vec<(&'static str, Vec<Item>)> {
                         c.title().to_lowercase()
                     ),
                     action: Some(f.action()),
-                    record_macro: false,
+                    dialog: Dialog::None,
                 })
                 .collect();
             if !items.is_empty() {
@@ -200,7 +218,7 @@ fn function_items(tab: Tab, key: &str) -> Vec<(&'static str, Vec<Item>)> {
             title: "AUS".into(),
             search: "aus off deaktivieren".into(),
             action: Some(Action::Disabled),
-            record_macro: false,
+            dialog: Dialog::None,
         }],
     ));
     groups
@@ -354,11 +372,18 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
                     }
                     let (app2, tab2) = (app.clone(), tab.clone());
                     let act = it.action;
-                    let record = it.record_macro;
+                    let dialog = it.dialog;
                     b.connect_clicked(move |b| {
-                        if record {
-                            macro_dialog::open(&app2, b, key, tab2.get() == crate::assign::Tab::Fn);
-                            return;
+                        match dialog {
+                            Dialog::Macro => {
+                                macro_dialog::open(&app2, b, key, tab2.get() == Tab::Fn);
+                                return;
+                            }
+                            Dialog::Hotkey => {
+                                crate::hotkey_dialog::open(&app2, b, key, tab2.get());
+                                return;
+                            }
+                            Dialog::None => {}
                         }
                         if let Some(a) = act {
                             let t = tab2.get();

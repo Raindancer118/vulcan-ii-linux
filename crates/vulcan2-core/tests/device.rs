@@ -221,9 +221,21 @@ fn misc_settings_light_switch_is_byte_6() {
 fn stale_done_right_after_a_write_is_not_trusted() {
     // Echte Folge nach einem Makro-Report: erst altes 01, dann 03 (Flash schreibt), dann 01
     let mut m = MockTransport::default();
-    m.feature_replies.insert(0x04, vec![ready(), ready(), vec![0x04, 0x03, 0, 0], vec![0x04, 0x03, 0, 0], ready()]);
+    m.feature_replies.insert(
+        0x04,
+        vec![
+            ready(),
+            ready(),
+            vec![0x04, 0x03, 0, 0],
+            vec![0x04, 0x03, 0, 0],
+            ready(),
+        ],
+    );
     let mut kb = Vulcan2::new(m);
     let t = std::time::Instant::now();
     kb.write_report(&[0x08, 0x14, 0x04]).unwrap();
-    assert!(t.elapsed() >= std::time::Duration::from_millis(150), "wartet wie Swarm vor der ersten Abfrage");
+    assert!(
+        t.elapsed() >= std::time::Duration::from_millis(150),
+        "wartet wie Swarm vor der ersten Abfrage"
+    );
 }

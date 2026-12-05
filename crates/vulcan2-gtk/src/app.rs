@@ -20,6 +20,8 @@ pub struct App {
     /// Profil, das angezeigt und bearbeitet wird (folgt dem aktiven Profil der Tastatur)
     pub slot: Cell<u8>,
     pub firmware: RefCell<String>,
+    /// Report 0x0d (Licht an/aus), gerätweit statt je Profil
+    pub misc: RefCell<Option<vulcan2_core::misc::MiscSettings>>,
     pub toasts: adw::ToastOverlay,
     listeners: RefCell<Vec<Box<dyn Fn()>>>,
 }
@@ -44,6 +46,7 @@ impl App {
             persist: !demo,
             slot: Cell::new(0),
             firmware: RefCell::new(String::new()),
+            misc: RefCell::new(None),
             toasts: adw::ToastOverlay::new(),
             listeners: RefCell::new(Vec::new()),
         })
@@ -146,15 +149,17 @@ impl App {
             move |kb| {
                 let fw = kb.info()?.firmware_string();
                 let active = kb.active_profile()?;
+                let misc = kb.misc().ok();
                 let mut ps = profiles;
                 for p in ps.iter_mut() {
                     kb.read_profile_into(p)?;
                 }
-                Ok((fw, active, ps))
+                Ok((fw, active, ps, misc))
             },
             |app, r| match r {
-                Ok((fw, active, ps)) => {
+                Ok((fw, active, ps, misc)) => {
                     *app.firmware.borrow_mut() = fw;
+                    *app.misc.borrow_mut() = misc;
                     app.slot.set(active);
                     app.store.borrow_mut().profiles = ps;
                     app.save();
@@ -163,6 +168,33 @@ impl App {
                 Err(e) => app.toast(&format!("Lesen fehlgeschlagen: {e}")),
             },
         );
+    }
+
+    /// Beleuchtung an/aus (Report 0x0d, Byte 6)
+    pub fn lights_on(&self) -> bool {
+        self.misc.borrow().as_ref().is_none_or(|m| m.lights_on())
+    }
+
+    pub fn set_lights(self: &Rc<Self>, on: bool) {
+        let m = {
+            let mut g = self.misc.borrow_mut();
+            let m = g.get_or_insert(vulcan2_core::misc::MiscSettings {
+                raw: [0x0d, 0x10, 0, 0, 0x05, 0x0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            });
+            m.set_lights(on);
+            *m
+        };
+        self.notify();
+        if self.connected.get() {
+            self.with_device(
+                move |kb| kb.write_misc(&m),
+                |app, r| {
+                    if let Err(e) = r {
+                        app.toast(&format!("Licht nicht umgeschaltet: {e}"));
+                    }
+                },
+            );
+        }
     }
 
     pub fn activate_profile(self: &Rc<Self>, slot: u8) {

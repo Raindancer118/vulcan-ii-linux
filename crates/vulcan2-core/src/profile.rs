@@ -96,8 +96,46 @@ impl Profile {
             self.caps.encode(),
             self.lighting.encode(),
         ];
-        v.extend(self.macros.iter().map(|m| m.encode()));
+        v.extend(
+            self.macros
+                .iter()
+                .filter(|m| self.macro_in_use(m))
+                .map(|m| m.encode()),
+        );
         v
+    }
+
+    /// Makro einer Taste und Ebene zum Bearbeiten (z. B. Wiederholungen)
+    pub fn macro_for(&mut self, key: &str, layer: MacroLayer) -> Option<&mut Macro> {
+        let slot = Macro::slot_of(key)?;
+        self.macros
+            .iter_mut()
+            .find(|m| m.key_index == slot && m.layer == layer)
+    }
+
+    /// Verweist eine Taste der passenden Ebene noch auf dieses Makro?
+    pub fn macro_in_use(&self, m: &Macro) -> bool {
+        let (table, fn_half) = match m.layer {
+            MacroLayer::EasyShift => (&self.easy_shift, false),
+            MacroLayer::Fn => (&self.fn_table, true),
+            MacroLayer::Game => return true,
+        };
+        table
+            .kind
+            .keys()
+            .iter()
+            .chain(self.mzone.kind.keys())
+            .any(|k| {
+                Macro::slot_of(k) == Some(m.key_index)
+                    && matches!(
+                        if self.mzone.kind.keys().contains(k) && fn_half {
+                            self.mzone.get(k, true)
+                        } else {
+                            table.get(k, fn_half)
+                        },
+                        Some(crate::tables::Action::Macro(_))
+                    )
+            })
     }
 
     /// Setzt einen Report aus der Tastatur oder einer Datei ein. Falsches Profil oder unbekannte ID: Fehler.

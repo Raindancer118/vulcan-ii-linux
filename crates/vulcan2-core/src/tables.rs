@@ -46,11 +46,16 @@ impl Mods {
     }
 
     pub fn label(self) -> String {
-        [(Mods::CTRL, "STRG"), (Mods::SHIFT, "SHIFT"), (Mods::ALT, "ALT"), (Mods::WIN, "WIN")]
-            .iter()
-            .filter(|(m, _)| self.contains(*m))
-            .map(|(_, n)| format!("{n}+"))
-            .collect()
+        [
+            (Mods::CTRL, "STRG"),
+            (Mods::SHIFT, "SHIFT"),
+            (Mods::ALT, "ALT"),
+            (Mods::WIN, "WIN"),
+        ]
+        .iter()
+        .filter(|(m, _)| self.contains(*m))
+        .map(|(_, n)| format!("{n}+"))
+        .collect()
     }
 }
 

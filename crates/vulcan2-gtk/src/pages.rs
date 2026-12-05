@@ -8,6 +8,7 @@ use std::rc::Rc;
 use vulcan2_core::profile::Store;
 use vulcan2_core::protocol::PROFILES;
 use vulcan2_core::swarm;
+use vulcan2_core::tables::Action;
 
 fn button(label: &str, primary: bool) -> gtk::Button {
     let b = gtk::Button::with_label(label);
@@ -194,6 +195,44 @@ pub fn settings(app: &Rc<App>) -> gtk::Widget {
     sw.append(&import_swarm);
     col.append(&sw);
 
+    let (caps, _) = card(
+        "CAPS LOCK",
+        "Was die Feststelltaste im aktiven Profil tut. Ab Werk löst sie Easy Shift aus (im Game Mode).",
+    );
+    let caps_opts: [(&str, Action); 4] = [
+        ("Easy Shift", Action::EasyShift),
+        ("Feststelltaste", Action::Key(0x39)),
+        (
+            "Easy Shift für alle Geräte",
+            Action::Raw([0, 0, 0x04, 0x0a]),
+        ),
+        (
+            "Easy Shift für alle Geräte feststellen",
+            Action::Raw([0, 0, 0x05, 0x0a]),
+        ),
+    ];
+    let caps_drop =
+        gtk::DropDown::from_strings(&caps_opts.iter().map(|(n, _)| *n).collect::<Vec<_>>());
+    caps_drop.set_halign(gtk::Align::Start);
+    caps.append(&caps_drop);
+    col.append(&caps);
+    let caps_updating = std::rc::Rc::new(std::cell::Cell::new(false));
+    {
+        let (app, up) = (app.clone(), caps_updating.clone());
+        caps_drop.connect_selected_notify(move |d| {
+            if up.get() {
+                return;
+            }
+            if let Some((_, a)) = caps_opts.get(d.selected() as usize) {
+                let a = *a;
+                app.edit(|p| {
+                    p.caps.set("caps", false, a)?;
+                    Ok(vec![p.caps.encode()])
+                });
+            }
+        });
+    }
+
     let (bk, _) = card(
         "SICHERUNG",
         &format!(
@@ -299,8 +338,16 @@ pub fn settings(app: &Rc<App>) -> gtk::Widget {
         read.connect_clicked(move |_| app.sync_from_device());
     }
     let refresh = {
-        let app = app.clone();
+        let (app, caps_drop, up) = (app.clone(), caps_drop.clone(), caps_updating.clone());
         move || {
+            let cur = app.profile().caps.get("caps", false);
+            let idx = caps_opts.iter().position(|(_, a)| Some(*a) == cur);
+            up.set(true);
+            match idx {
+                Some(i) => caps_drop.set_selected(i as u32),
+                None => caps_drop.set_selected(gtk::INVALID_LIST_POSITION),
+            }
+            up.set(false);
             let fw = app.firmware.borrow();
             dev_text.set_label(&if app.connected.get() {
                 format!("ROCCAT Vulcan II (1e7d:2f4e) · Firmware {} · aktives Profil {}", if fw.is_empty() { "…" } else { fw.as_str() }, app.slot.get() + 1)
