@@ -5,6 +5,7 @@
 //! dazwischen Pausen `[00 01 ticks_lo ticks_hi]` mit 20-ms-Ticks. Die Restmillisekunden der Pause
 //! stehen im folgenden Ereignis; ein Ereignis ohne Pause davor trägt Rest 1 (so schreibt es Swarm).
 
+use crate::keys;
 use crate::report::{self, ReportError};
 use crate::tables::KeyTable;
 
@@ -181,5 +182,59 @@ impl Macro {
             })
             .sum();
         EVENTS + n <= LEN - 2
+    }
+}
+
+/// Tippt Text als Makro: je Zeichen Drücken/Loslassen, Großbuchstaben mit Umschalt.
+pub fn type_text(text: &str, delay: u32) -> Result<Vec<MacroEvent>, String> {
+    let mut ev = Vec::new();
+    for c in text.chars() {
+        let lower: String = c.to_lowercase().collect();
+        let name = if c == ' ' { "space".to_string() } else { lower };
+        let k = keys::by_name(&name)
+            .filter(|k| k.usage != 0)
+            .ok_or_else(|| format!("Zeichen nicht tippbar: {c}"))?;
+        let shift = c.is_uppercase();
+        if shift {
+            ev.extend([MacroEvent::Press(0xe1), MacroEvent::Delay(delay)]);
+        }
+        ev.extend([
+            MacroEvent::Press(k.usage),
+            MacroEvent::Delay(delay),
+            MacroEvent::Release(k.usage),
+        ]);
+        if shift {
+            ev.extend([MacroEvent::Delay(delay), MacroEvent::Release(0xe1)]);
+        }
+        ev.push(MacroEvent::Delay(delay));
+    }
+    ev.pop();
+    Ok(ev)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_macro_types_with_shift() {
+        let e = type_text("Ab", 40).unwrap();
+        assert_eq!(
+            e,
+            vec![
+                MacroEvent::Press(0xe1),
+                MacroEvent::Delay(40),
+                MacroEvent::Press(0x04),
+                MacroEvent::Delay(40),
+                MacroEvent::Release(0x04),
+                MacroEvent::Delay(40),
+                MacroEvent::Release(0xe1),
+                MacroEvent::Delay(40),
+                MacroEvent::Press(0x05),
+                MacroEvent::Delay(40),
+                MacroEvent::Release(0x05),
+            ]
+        );
+        assert!(type_text("€", 40).is_err());
     }
 }

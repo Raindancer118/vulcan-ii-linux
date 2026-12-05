@@ -4,11 +4,11 @@ use vulcan2_core::hid::HidTransport;
 use vulcan2_core::keys;
 use vulcan2_core::layout::{Layout, LED_COUNT};
 use vulcan2_core::lighting::{Effect, Rgb, BRIGHTNESS_MAX, SPEED_MAX};
-use vulcan2_core::macros::{Macro, MacroEvent, MacroLayer};
+use vulcan2_core::macros::MacroLayer;
 use vulcan2_core::profile::{Profile, Store};
 use vulcan2_core::protocol::PROFILES;
 use vulcan2_core::swarm;
-use vulcan2_core::tables::{Action, NEW_MACRO};
+use vulcan2_core::tables::Action;
 
 const USAGE: &str = "\
 vulcan2 – ROCCAT Vulcan II unter Linux (inoffiziell)
@@ -100,33 +100,6 @@ fn target(s: &str) -> Result<Action, String> {
         Some(k) if k.usage != 0 => Ok(Action::Key(k.usage)),
         _ => Err(format!("unbekanntes Ziel: {s}")),
     }
-}
-
-/// Tippt Text als Makro: je Zeichen Drücken/Loslassen, Großbuchstaben mit Umschalt.
-fn text_macro(text: &str, delay: u32) -> Result<Vec<MacroEvent>, String> {
-    let mut ev = Vec::new();
-    for c in text.chars() {
-        let lower: String = c.to_lowercase().collect();
-        let name = if c == ' ' { "space".to_string() } else { lower };
-        let k = keys::by_name(&name)
-            .filter(|k| k.usage != 0)
-            .ok_or_else(|| format!("Zeichen nicht tippbar: {c}"))?;
-        let shift = c.is_uppercase();
-        if shift {
-            ev.extend([MacroEvent::Press(0xe1), MacroEvent::Delay(delay)]);
-        }
-        ev.extend([
-            MacroEvent::Press(k.usage),
-            MacroEvent::Delay(delay),
-            MacroEvent::Release(k.usage),
-        ]);
-        if shift {
-            ev.extend([MacroEvent::Delay(delay), MacroEvent::Release(0xe1)]);
-        }
-        ev.push(MacroEvent::Delay(delay));
-    }
-    ev.pop();
-    Ok(ev)
 }
 
 fn parse_show(args: &[String]) -> Result<Vec<Rgb>, String> {
@@ -356,24 +329,10 @@ fn run(raw: &[String]) -> Res<()> {
                 "fn" => MacroLayer::Fn,
                 l => return Err(format!("unbekannte Ebene: {l}").into()),
             };
-            let m = Macro::new(s, &key, layer, text, text_macro(text, delay)?)
-                .ok_or("Taste nicht makrofähig")?;
-            if !m.fits() {
-                return Err("Makro zu lang".into());
+            let events = vulcan2_core::macros::type_text(text, delay)?;
+            for r in store.profiles[s as usize].set_macro(&key, layer, text, events)? {
+                kb.write_report(&r)?;
             }
-            let p = &mut store.profiles[s as usize];
-            let table = match layer {
-                MacroLayer::EasyShift => &mut p.easy_shift,
-                MacroLayer::Fn => &mut p.fn_table,
-                MacroLayer::Game => {
-                    return Err("Makros im Game Mode sind noch nicht unterstützt".into())
-                }
-            };
-            table.set(&key, layer == MacroLayer::Fn, NEW_MACRO)?;
-            let rep = table.encode();
-            kb.write_report(&m.encode())?;
-            kb.write_report(&rep)?;
-            p.apply_report(&m.encode())?;
             store.save(&path)?;
         }
         "show" => kb.show(&parse_show(&a.pos[1..])?)?,
@@ -424,28 +383,6 @@ mod tests {
         assert_eq!(target("f24"), Ok(Action::Key(0x73)));
         assert_eq!(target("off"), Ok(Action::Disabled));
         assert!(target("f25").is_err());
-    }
-
-    #[test]
-    fn text_macro_types_with_shift() {
-        let e = text_macro("Ab", 40).unwrap();
-        assert_eq!(
-            e,
-            vec![
-                MacroEvent::Press(0xe1),
-                MacroEvent::Delay(40),
-                MacroEvent::Press(0x04),
-                MacroEvent::Delay(40),
-                MacroEvent::Release(0x04),
-                MacroEvent::Delay(40),
-                MacroEvent::Release(0xe1),
-                MacroEvent::Delay(40),
-                MacroEvent::Press(0x05),
-                MacroEvent::Delay(40),
-                MacroEvent::Release(0x05),
-            ]
-        );
-        assert!(text_macro("€", 40).is_err());
     }
 
     #[test]

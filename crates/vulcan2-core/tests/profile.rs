@@ -107,3 +107,35 @@ fn reset_keys_keeps_name_and_lighting() {
     assert_eq!(p.lighting.effect, Effect::Snake);
     assert_eq!(p.game.get("q"), Some(Action::Key(0x14)));
 }
+
+#[test]
+fn set_macro_writes_macro_then_table_reference() {
+    use vulcan2_core::macros::{type_text, MacroLayer};
+    let mut p = Profile::factory(1);
+    let reps = p
+        .set_macro(
+            "s",
+            MacroLayer::EasyShift,
+            "HALLO",
+            type_text("hi", 30).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(reps.len(), 2);
+    assert_eq!((reps[0][0], reps[1][0]), (0x08, 0x0c));
+    assert_eq!(reps[0][4], 0x25, "Platz von S");
+    assert_eq!(p.easy_shift.get("s", false), Some(Action::Macro(2)));
+    assert_eq!(p.macros.len(), 1);
+    p.set_macro(
+        "s",
+        MacroLayer::EasyShift,
+        "NEU",
+        type_text("x", 30).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(p.macros.len(), 1, "ersetzt das alte Makro derselben Taste");
+    assert!(
+        p.set_macro("enter", MacroLayer::EasyShift, "X", vec![])
+            .is_err(),
+        "Enter liegt nicht in Easy Shift"
+    );
+}

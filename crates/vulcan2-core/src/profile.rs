@@ -5,10 +5,10 @@
 
 use crate::layout::LED_COUNT;
 use crate::lighting::{Effect, Lighting, Rgb};
-use crate::macros::Macro;
+use crate::macros::{Macro, MacroEvent, MacroLayer};
 use crate::protocol::PROFILES;
 use crate::report;
-use crate::tables::{KeyLayer, KeyTable, SpecialTable};
+use crate::tables::{KeyLayer, KeyTable, SpecialTable, NEW_MACRO};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -125,6 +125,35 @@ impl Profile {
             ));
         }
         Ok(())
+    }
+
+    /// Legt ein Makro auf eine Taste der Easy-Shift- oder FN-Ebene und liefert die zu schreibenden Reports.
+    pub fn set_macro(
+        &mut self,
+        key: &str,
+        layer: MacroLayer,
+        name: &str,
+        events: Vec<MacroEvent>,
+    ) -> Result<Vec<Vec<u8>>, String> {
+        let m = Macro::new(self.slot, key, layer, name, events)
+            .ok_or_else(|| format!("{key} kann kein Makro tragen"))?;
+        if !m.fits() {
+            return Err("Makro zu lang".into());
+        }
+        let table = match layer {
+            MacroLayer::EasyShift => &mut self.easy_shift,
+            MacroLayer::Fn if self.mzone.kind.keys().contains(&key) => &mut self.mzone,
+            MacroLayer::Fn => &mut self.fn_table,
+            MacroLayer::Game => {
+                return Err("Makros im Game Mode werden noch nicht unterstützt".into())
+            }
+        };
+        table.set(key, layer == MacroLayer::Fn, NEW_MACRO)?;
+        let reports = vec![m.encode(), table.encode()];
+        self.macros
+            .retain(|x| (x.key_index, x.layer) != (m.key_index, m.layer));
+        self.macros.push(m);
+        Ok(reports)
     }
 
     /// Alle Belegungen und Makros auf Werkszustand, Name und Licht bleiben.

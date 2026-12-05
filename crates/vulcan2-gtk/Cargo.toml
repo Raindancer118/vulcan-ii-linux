@@ -1,0 +1,18 @@
+[package]
+name = "vulcan2-gtk"
+description = "GTK4-Oberfläche für die ROCCAT Vulcan II, im Aufbau von Swarm II"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "vulcan2-gtk"
+path = "src/main.rs"
+
+[dependencies]
+vulcan2-core = { path = "../vulcan2-core" }
+gtk = { package = "gtk4", version = "0.10", features = ["v4_12"] }
+pangocairo = "0.21"
+adw = { package = "libadwaita", version = "0.8", features = ["v1_4"] }
