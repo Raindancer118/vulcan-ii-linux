@@ -123,15 +123,41 @@ const DIRECT_LEN: u16 = 396;
 const DIRECT_HEADER: usize = 4;
 const DIRECT_DATA: usize = 64 - DIRECT_HEADER;
 
-/// Report 0x11: `[11 79 01 profil effekt tempo helligkeit x7 x8]`, ab Byte 9 je LED R,G,B.
+/// Feste Farben der Firmware für Byte 7 (Index 1–10), aus Swarms Gerätemodul
+pub const PALETTE: [Rgb; 11] = [
+    Rgb::new(0, 0, 0),
+    Rgb::new(0xff, 0xff, 0xff),
+    Rgb::new(0xff, 0, 0),
+    Rgb::new(0xff, 0xa5, 0),
+    Rgb::new(0xff, 0xff, 0),
+    Rgb::new(0xbf, 0xff, 0),
+    Rgb::new(0, 0xff, 0),
+    Rgb::new(0, 0xff, 0xff),
+    Rgb::new(0, 0, 0xff),
+    Rgb::new(0x80, 0, 0xff),
+    Rgb::new(0xff, 0, 0xff),
+];
+
+/// Byte 7: Index in [`PALETTE`] oder eigene Farbe je LED
+pub const COLOR_CUSTOM: u8 = 0x0b;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorMode {
+    Palette(u8),
+    Custom,
+}
+
+/// Report 0x11: `[11 79 01 profil effekt tempo helligkeit farbe x8]`, ab Byte 9 je LED R,G,B.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lighting {
     pub profile: u8,
     pub effect: Effect,
     pub speed: u8,
     pub brightness: u8,
-    /// Bytes 7 und 8, Bedeutung offen, werden unverändert übernommen
-    pub extra: [u8; 2],
+    /// Byte 7: Palettenindex 0–10 oder [`COLOR_CUSTOM`]; nur bei 0x0b gelten die Farben je LED
+    pub color: u8,
+    /// Byte 8, bei Swarm immer 01, Bedeutung offen
+    pub byte8: u8,
     pub colors: Vec<Rgb>,
 }
 
@@ -148,8 +174,37 @@ impl Lighting {
             effect,
             speed,
             brightness,
-            extra: [0x0b, 0x01],
+            color: COLOR_CUSTOM,
+            byte8: 0x01,
             colors,
+        }
+    }
+
+    pub fn color_mode(&self) -> ColorMode {
+        if self.color == COLOR_CUSTOM {
+            ColorMode::Custom
+        } else {
+            ColorMode::Palette(self.color)
+        }
+    }
+
+    /// Eine beliebige Farbe für alle LEDs (schaltet auf eigene Farben)
+    pub fn set_static(&mut self, c: Rgb) {
+        self.color = COLOR_CUSTOM;
+        self.colors = vec![c; LED_COUNT];
+    }
+
+    /// Farben je LED setzen (schaltet auf eigene Farben)
+    pub fn set_colors(&mut self, colors: Vec<Rgb>) {
+        self.color = COLOR_CUSTOM;
+        self.colors = colors;
+    }
+
+    /// Farbe, die eine LED tatsächlich zeigt
+    pub fn led_color(&self, led: usize) -> Rgb {
+        match self.color_mode() {
+            ColorMode::Custom => self.colors.get(led).copied().unwrap_or(Rgb::BLACK),
+            ColorMode::Palette(i) => PALETTE.get(i as usize).copied().unwrap_or(Rgb::BLACK),
         }
     }
 
@@ -166,7 +221,8 @@ impl Lighting {
             effect: Effect::from_code(r[4]),
             speed: r[5],
             brightness: r[6],
-            extra: [r[7], r[8]],
+            color: r[7],
+            byte8: r[8],
             colors,
         })
     }
@@ -176,13 +232,29 @@ impl Lighting {
         r[4] = self.effect.code();
         r[5] = self.speed.clamp(1, SPEED_MAX);
         r[6] = self.brightness.min(BRIGHTNESS_MAX);
-        r[7..9].copy_from_slice(&self.extra);
+        r[7] = self.color;
+        r[8] = self.byte8;
         for (i, c) in self.colors.iter().take(LED_COUNT).enumerate() {
             r[MODE_HEADER + 3 * i..MODE_HEADER + 3 * i + 3].copy_from_slice(&[c.r, c.g, c.b]);
         }
         report::seal(&mut r);
         r
     }
+}
+
+/// Verlauf von `a` (links) nach `b` (rechts) über die Tastenmitten, wie Swarms „Gradient Color“
+pub fn gradient(a: Rgb, b: Rgb) -> Vec<Rgb> {
+    let mut out = vec![Rgb::BLACK; LED_COUNT];
+    let w = f32::from(crate::keys::GRID_W);
+    for k in crate::keys::KEYS {
+        if let Some(led) = k.led {
+            let t = ((f32::from(k.x) + f32::from(k.w) / 2.0) / w).clamp(0.0, 1.0);
+            let mix =
+                |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
+            out[led as usize] = Rgb::new(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b));
+        }
+    }
+    out
 }
 
 /// Output-Reports für Interface 3 (je 65 Byte inklusive Report-ID 0).

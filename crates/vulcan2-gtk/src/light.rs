@@ -12,10 +12,6 @@ use vulcan2_core::lighting::{Effect, Rgb, BRIGHTNESS_MAX, SPEED_MAX};
 
 type Change = dyn Fn(&dyn Fn(&mut vulcan2_core::lighting::Lighting));
 
-const PALETTE: [&str; 8] = [
-    "#ffffff", "#ff2d2d", "#ff8a1e", "#ffd60a", "#35d07f", "#22c3ee", "#3d6bff", "#b44dff",
-];
-
 fn colors_matter(e: Effect) -> bool {
     matches!(
         e,
@@ -54,23 +50,16 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
         .vexpand(true)
         .build();
     left.add_css_class("panel");
-    let kb = crate::kb3d::Keyboard3d::new(Rc::new(RefCell::new(crate::kbview::Model::default())));
+    let kb = crate::kbview::KeyboardView::new();
     kb.area.set_margin_start(24);
     kb.area.set_margin_end(24);
     kb.area.set_margin_top(24);
     left.append(&kb.area);
 
     // Farbwahl (nur bei Effekten mit Farbe sichtbar)
-    let colors_row = gtk::Box::builder()
-        .spacing(10)
-        .halign(gtk::Align::Center)
-        .margin_bottom(8)
-        .build();
     let current = Rc::new(Cell::new(Rgb::new(255, 255, 255)));
-    let swatches: Rc<RefCell<Vec<(gtk::Button, Rgb)>>> = Rc::new(RefCell::new(Vec::new()));
     let color_hint = gtk::Label::new(None);
     color_hint.add_css_class("hint");
-    left.append(&colors_row);
     left.append(&color_hint);
 
     left.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -151,9 +140,49 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
         .margin_end(18)
         .valign(gtk::Align::Start)
         .build();
+    let picker = crate::colorpick::ColorPicker::new();
+    let color_box = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(10)
+        .margin_start(18)
+        .margin_end(18)
+        .margin_top(18)
+        .build();
+    let ct = gtk::Label::builder().label("FARBE").xalign(0.0).build();
+    ct.add_css_class("panel-title");
+    color_box.append(&ct);
+    // Swarms zwei Farbmodi: eine Farbe überall oder Verlauf von links nach rechts
+    let modes = gtk::Box::builder().spacing(0).build();
+    modes.add_css_class("tabbar");
+    let m_static = gtk::ToggleButton::with_label("STATISCH");
+    let m_grad = gtk::ToggleButton::with_label("VERLAUF");
+    m_grad.set_group(Some(&m_static));
+    m_static.set_active(true);
+    modes.append(&m_static);
+    modes.append(&m_grad);
+    let ends = gtk::Box::builder().spacing(8).build();
+    let e_left = gtk::ToggleButton::with_label("Links");
+    let e_right = gtk::ToggleButton::with_label("Rechts");
+    e_right.set_group(Some(&e_left));
+    e_left.set_active(true);
+    for b in [&e_left, &e_right] {
+        b.add_css_class("btn");
+        ends.append(b);
+    }
+    ends.set_visible(false);
+    color_box.append(&modes);
+    color_box.append(&ends);
+    color_box.append(&picker.widget);
+    let grad = Rc::new(Cell::new((Rgb::new(255, 0, 0), Rgb::new(0, 64, 255))));
+    let right_col = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .margin_bottom(18)
+        .build();
+    right_col.append(&flow);
+    right_col.append(&color_box);
     right.append(
         &gtk::ScrolledWindow::builder()
-            .child(&flow)
+            .child(&right_col)
             .vexpand(true)
             .hscrollbar_policy(gtk::PolicyType::Never)
             .build(),
@@ -241,37 +270,50 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             }
         });
     }
-    for hex in PALETTE {
-        let c = Rgb::parse_hex(hex).unwrap();
-        let b = gtk::Button::new();
-        b.add_css_class("swatch");
-        let css = gtk::CssProvider::new();
-        css.load_from_string(&format!("button {{ background-color: {hex}; }}"));
-        #[allow(deprecated)] // Farbe je Knopf, ohne eigene Klasse pro Farbe
-        b.style_context()
-            .add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
-        let (app, cur, ch, sw) = (
+    {
+        // Statisch: eine Farbe für alle Tasten; Verlauf: Enden einzeln wählen; Custom: Pinsel für Tastenklicks
+        let (app, cur, ch, grad, m_grad, e_left) = (
             app.clone(),
             current.clone(),
             change.clone(),
-            swatches.clone(),
+            grad.clone(),
+            m_grad.clone(),
+            e_left.clone(),
         );
-        b.connect_clicked(move |_| {
+        picker.on_change(move |c| {
             cur.set(c);
-            // Fully Lit, Breath, Heartbeat: eine Farbe für alles; Custom: Pinsel für Tastenklicks
-            if app.profile().lighting.effect != Effect::Custom {
-                ch(&|l| l.colors = vec![c; LED_COUNT]);
+            if app.profile().lighting.effect == Effect::Custom {
+                return;
             }
-            for (btn, col) in sw.borrow().iter() {
-                if *col == c {
-                    btn.add_css_class("active")
-                } else {
-                    btn.remove_css_class("active")
-                }
+            if m_grad.is_active() {
+                let (a, b) = grad.get();
+                let g = if e_left.is_active() { (c, b) } else { (a, c) };
+                grad.set(g);
+                ch(&|l| l.set_colors(vulcan2_core::lighting::gradient(g.0, g.1)));
+            } else {
+                ch(&|l| l.set_static(c));
             }
         });
-        colors_row.append(&b);
-        swatches.borrow_mut().push((b, c));
+    }
+    {
+        let (ends, grad, ch, picker) = (ends.clone(), grad.clone(), change.clone(), picker.clone());
+        m_grad.connect_toggled(move |b| {
+            ends.set_visible(b.is_active());
+            if b.is_active() {
+                let (a, c) = grad.get();
+                picker.set_color(a);
+                ch(&|l| l.set_colors(vulcan2_core::lighting::gradient(a, c)));
+            }
+        });
+    }
+    for (btn, left) in [(e_left.clone(), true), (e_right.clone(), false)] {
+        let (grad, picker) = (grad.clone(), picker.clone());
+        btn.connect_toggled(move |b| {
+            if b.is_active() {
+                let (a, c) = grad.get();
+                picker.set_color(if left { a } else { c });
+            }
+        });
     }
     {
         let (app, cur, ch) = (app.clone(), current.clone(), change.clone());
@@ -284,23 +326,24 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             };
             let c = cur.get();
             ch(&|l| {
-                if l.colors.len() < LED_COUNT {
-                    l.colors.resize(LED_COUNT, Rgb::BLACK);
-                }
-                l.colors[led as usize] = c;
+                // Beim ersten Pinselstrich aus einer Palettenfarbe die sichtbaren Farben übernehmen
+                let mut colors: Vec<Rgb> = (0..LED_COUNT).map(|i| l.led_color(i)).collect();
+                colors[led as usize] = c;
+                l.set_colors(colors);
             });
         });
     }
 
     let refresh: Rc<dyn Fn()> = {
         let (app, kb, up) = (app.clone(), kb.clone(), updating.clone());
-        let (bright, speed, power, srow, colors_row, color_hint) = (
+        let (bright, speed, power, srow, color_box, color_hint, picker) = (
             bright.clone(),
             speed.clone(),
             power.clone(),
             srow.clone(),
-            colors_row.clone(),
+            color_box.clone(),
             color_hint.clone(),
+            picker.clone(),
         );
         Rc::new(move || {
             let l = app.profile().lighting.clone();
@@ -310,7 +353,15 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
             power.set_active(l.brightness > 0);
             up.set(false);
             srow.set_visible(l.effect.has_speed());
-            colors_row.set_visible(colors_matter(l.effect));
+            color_box.set_visible(colors_matter(l.effect));
+            if l.effect != Effect::Custom {
+                if let Some(c) = (0..LED_COUNT)
+                    .map(|i| l.led_color(i))
+                    .find(|c| *c != Rgb::BLACK)
+                {
+                    picker.set_color(c);
+                }
+            }
             color_hint.set_label(if l.effect == Effect::Custom {
                 "Farbe wählen, dann auf Tasten klicken"
             } else {

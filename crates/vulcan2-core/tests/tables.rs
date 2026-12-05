@@ -134,3 +134,40 @@ fn lighting_report_roundtrip() {
     assert_eq!((l.speed, l.brightness), (6, 0x3f));
     assert_eq!(l.encode(), raw);
 }
+
+#[test]
+fn lighting_color_mode_is_byte_7() {
+    use vulcan2_core::lighting::{ColorMode, Rgb, PALETTE};
+    let mut l = Lighting::decode(&fx("light_p2_original")).unwrap();
+    assert_eq!(
+        l.color_mode(),
+        ColorMode::Custom,
+        "Profil 3 Colorwave: 0b = eigene Farben"
+    );
+    l.color = 0x02;
+    assert_eq!(l.color_mode(), ColorMode::Palette(2));
+    assert_eq!(PALETTE[2], Rgb::new(0xff, 0, 0));
+    // Eine frei gewählte Farbe muss auf eigene Farben umschalten, sonst ignoriert die Tastatur sie
+    l.set_static(Rgb::new(0x12, 0x34, 0x56));
+    assert_eq!(l.color_mode(), ColorMode::Custom);
+    assert!(l.colors.iter().all(|c| *c == Rgb::new(0x12, 0x34, 0x56)));
+    assert_eq!(l.encode()[7], 0x0b);
+    // sichtbare Farbe je LED, egal ob Palette oder eigene Farben
+    l.color = 0x08;
+    assert_eq!(l.led_color(0x02), PALETTE[8]);
+}
+
+#[test]
+fn gradient_runs_left_to_right() {
+    use vulcan2_core::keys;
+    use vulcan2_core::lighting::{gradient, Rgb};
+    let g = gradient(Rgb::new(255, 0, 0), Rgb::new(0, 0, 255));
+    let led = |n: &str| g[keys::by_name(n).unwrap().led.unwrap() as usize];
+    assert!(led("esc").r > 230 && led("esc").b < 25, "links fast rot");
+    assert!(
+        led("num-").b > 230 && led("num-").r < 25,
+        "rechts fast blau"
+    );
+    let mid = led("h");
+    assert!(mid.r > 60 && mid.b > 60, "Mitte gemischt");
+}

@@ -62,12 +62,12 @@ fn pos(led: usize) -> Option<(f32, f32)> {
     })
 }
 
-/// Grundfarbe des Profils: erste nicht schwarze Farbe, sonst Weiß
+/// Grundfarbe des Profils: Palettenfarbe bzw. erste nicht schwarze eigene Farbe, sonst Weiß
 fn base_color(l: &Lighting) -> Lin {
-    l.colors
-        .iter()
-        .find(|c| **c != Rgb::BLACK)
-        .map(|c| rgb(*c))
+    (0..LED_COUNT)
+        .map(|i| l.led_color(i))
+        .find(|c| *c != Rgb::BLACK)
+        .map(rgb)
         .unwrap_or([1.0, 1.0, 1.0])
 }
 
@@ -82,25 +82,27 @@ pub fn frame(l: &Lighting, t: f64) -> Vec<Lin> {
             let Some((x, y)) = pos(led) else {
                 return [0.0; 3];
             };
+            // Farbe dieser LED (Palette oder eigene Farbe), Verläufe bleiben so erhalten
+            let own = rgb(l.led_color(led));
+            let own_or_base = if own.iter().any(|v| *v > 0.0) {
+                own
+            } else {
+                base
+            };
             let c = match l.effect {
-                Effect::FullyLit | Effect::Custom | Effect::Other(_) => l
-                    .colors
-                    .get(led)
-                    .map(|c| rgb(*c))
-                    .filter(|c| c.iter().any(|v| *v > 0.0))
-                    .unwrap_or(if l.effect == Effect::FullyLit {
-                        base
-                    } else {
-                        [0.0; 3]
-                    }),
+                Effect::FullyLit => own_or_base,
+                Effect::Custom | Effect::Other(_) => own,
                 Effect::Colorwave => hue(x * 0.9 - phase),
                 Effect::FadeFx => hue(phase * 0.5),
-                Effect::Breath => scale(base, 0.5 - 0.5 * (std::f32::consts::TAU * phase).cos()),
+                Effect::Breath => scale(
+                    own_or_base,
+                    0.5 - 0.5 * (std::f32::consts::TAU * phase).cos(),
+                ),
                 Effect::Heartbeat => {
                     // zwei kurze Schläge, dann Pause
                     let p = phase.rem_euclid(1.0);
                     let beat = |c: f32| (-((p - c) / 0.05).powi(2)).exp();
-                    scale(base, (beat(0.12) + 0.7 * beat(0.32)).min(1.0))
+                    scale(own_or_base, (beat(0.12) + 0.7 * beat(0.32)).min(1.0))
                 }
                 Effect::Snake => {
                     // Lichtschweif läuft zeilenweise hin und zurück über die Tastatur
