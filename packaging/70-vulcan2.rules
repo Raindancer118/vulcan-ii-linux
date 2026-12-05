@@ -1,0 +1,2 @@
+# ROCCAT Vulcan II (1e7d:2f4e): Zugriff für die angemeldete Sitzung
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1e7d", ATTRS{idProduct}=="2f4e", TAG+="uaccess"

@@ -1,0 +1,15 @@
+[package]
+name = "vulcan2-cli"
+description = "Kommandozeile für die ROCCAT Vulcan II unter Linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "vulcan2"
+path = "src/main.rs"
+
+[dependencies]
+vulcan2-core = { path = "../vulcan2-core" }
