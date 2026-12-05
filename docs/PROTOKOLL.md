@@ -46,7 +46,7 @@ Weitere Codes sind offen, `a2` und folgende lassen den Status eine Weile auf nic
 
 Eintrag in 0x0a/0x0b/0x0c: `[00 00 code typ]`. Typ `0c` = HID-Tastatur-Usage, `07` = Makro, `03` = Funktion in Swarm (Software), `08`/`0b` = Gerätefunktionen.
 
-Effekte (Byte 4 in 0x11): `01` Fully Lit, `06` Snake, `0a` Colorwave, `12` vermutlich AIMO. Die übrigen klärt die Dekompilierung.
+Effekte (Byte 4 in 0x11): `01` Fully Lit, `06` Snake, `07` Breath, `08` Heartbeat, `09` AIMO, `0a` Colorwave, `0b` Custom (Direct), `11` Fade FX, `12` Ripple.
 
 ## Makros (0x08)
 
@@ -59,3 +59,7 @@ Ereignis `[rest | 0x80 beim Loslassen, usage]`, dazwischen Pause `[00 01 ticks 0
 ## Direct-Mode
 
 7 Output-Reports à 64 Byte auf Interface 3: `[a1 nr …]`, das erste mit Länge 396 (LE bis Firmware 1.15). Farben je LED als R,G,B fortlaufend, 60 Datenbytes pro Paket.
+
+## Firmware-Update
+
+Swarm flasht über Holteks USB-ISP (`USBCmdLib.dll`): `ISP_ResetToIAP` (in den Bootloader), `ISP_SendAuthentication` mit `Command_Key.bin`, `ISP_EraseMass`, `ISP_WriteProgramB`, `ISP_GetTransProgress`, `ISP_CRCCheck`, `ISP_Reset`. Die Firmware-Datei (`fw_V1.09.bin`, 44 KB) ist verschlüsselt, der Bootloader entschlüsselt sie selbst. Das USB-Protokoll der ISP-Befehle ist noch offen.
