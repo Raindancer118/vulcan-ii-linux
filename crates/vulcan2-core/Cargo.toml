@@ -1,0 +1,11 @@
+[package]
+name = "vulcan2-core"
+description = "Protokoll und Gerätezugriff für die ROCCAT Vulcan II (1e7d:2f4e), reverse-engineered"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["linux-native"] }

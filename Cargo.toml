@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/vulcan2-core", "crates/vulcan2-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Raindancer118"]
+repository = "https://github.com/Raindancer118/vulcan-ii-linux"
+
+[profile.release]
+lto = true
+strip = true

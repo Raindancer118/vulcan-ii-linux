@@ -1,0 +1,16 @@
+04 len=4 04010000
+05 len=4 05040205
+06 ERR [Errno 32] Broken pipe
+07 ERR [Errno 32] Broken pipe
+08 ERR [Errno 32] Broken pipe
+09 len=9 09096d656500010001
+0a ERR [Errno 32] Broken pipe
+0b ERR [Errno 32] Broken pipe
+0c ERR [Errno 32] Broken pipe
+0d len=16 0d100000050f00000000000000000000
+0e len=5 0e05000000
+0f ERR [Errno 32] Broken pipe
+10 len=16 10100000000000000000000000000000
+11 ERR [Errno 32] Broken pipe
+12 ERR [Errno 32] Broken pipe
+13 ERR [Errno 32] Broken pipe
