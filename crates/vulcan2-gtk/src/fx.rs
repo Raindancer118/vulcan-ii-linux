@@ -193,6 +193,22 @@ mod tests {
     }
 
     #[test]
+    fn colorwave_runs_right_to_left_like_the_keyboard() {
+        let l = light(Effect::Colorwave, BRIGHTNESS_MAX);
+        let leds: Vec<(usize, f32)> = (0..LED_COUNT)
+            .filter_map(|i| pos(i).map(|(x, _)| (i, x)))
+            .collect();
+        let (l1, x1) = *leds.iter().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        let (l2, x2) = *leds.iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        // Was jetzt rechts leuchtet, steht nach dt links
+        let dt = f64::from((x2 - x1) * 0.9) / rate(l.speed);
+        let (now, later) = (frame(&l, 10.0), frame(&l, 10.0 + dt));
+        for k in 0..3 {
+            assert!((later[l1][k] - now[l2][k]).abs() < 1e-3, "{:?} {:?}", later[l1], now[l2]);
+        }
+    }
+
+    #[test]
     fn every_effect_lights_something_at_full_brightness() {
         for e in Effect::ALL.into_iter().filter(|e| *e != Effect::Custom) {
             let l = light(e, BRIGHTNESS_MAX);

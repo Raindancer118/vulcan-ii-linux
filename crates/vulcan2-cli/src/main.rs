@@ -365,7 +365,7 @@ fn run(raw: &[String]) -> Res<()> {
             }
             if let Some(c) = a.opt("color") {
                 let c = Rgb::parse_hex(c).ok_or("keine Farbe")?;
-                p.lighting.colors = vec![c; LED_COUNT];
+                p.lighting.set_static(c);
             }
             kb.write_lighting(&p.lighting)?;
             store.save(&path)?;
