@@ -23,6 +23,9 @@ pub struct App {
     /// Report 0x0d (Licht an/aus), gerätweit statt je Profil
     pub misc: RefCell<Option<vulcan2_core::misc::MiscSettings>>,
     pub toasts: adw::ToastOverlay,
+    /// Zählt eigene Profilwechsel, damit eine ältere Abfrage sie nicht zurückdreht
+    switches: Cell<u64>,
+    polling: Cell<bool>,
     listeners: RefCell<Vec<Box<dyn Fn()>>>,
 }
 
@@ -48,6 +51,8 @@ impl App {
             firmware: RefCell::new(String::new()),
             misc: RefCell::new(None),
             toasts: adw::ToastOverlay::new(),
+            switches: Cell::new(0),
+            polling: Cell::new(false),
             listeners: RefCell::new(Vec::new()),
         })
     }
@@ -170,6 +175,33 @@ impl App {
         );
     }
 
+    /// Folgt Profilwechseln an der Tastatur (FN+1…5, Auto-Switch), sonst bearbeitet die GUI ein
+    /// anderes Profil als das, das gerade leuchtet.
+    pub fn follow_active_profile(self: &Rc<Self>) {
+        if !self.connected.get() {
+            return;
+        }
+        let app = self.clone();
+        glib::timeout_add_seconds_local(1, move || {
+            if !app.polling.replace(true) {
+                let started = app.switches.get();
+                app.with_device(
+                    |kb| kb.active_profile(),
+                    move |app, r| {
+                        app.polling.set(false);
+                        if let Ok(p) = r {
+                            if p < PROFILES && p != app.slot.get() && app.switches.get() == started {
+                                app.slot.set(p);
+                                app.notify();
+                            }
+                        }
+                    },
+                );
+            }
+            glib::ControlFlow::Continue
+        });
+    }
+
     /// Beleuchtung an/aus (Report 0x0d, Byte 6)
     pub fn lights_on(&self) -> bool {
         self.misc.borrow().as_ref().is_none_or(|m| m.lights_on())
@@ -202,6 +234,7 @@ impl App {
             return;
         }
         self.slot.set(slot);
+        self.switches.set(self.switches.get() + 1);
         self.notify();
         if self.connected.get() {
             self.with_device(

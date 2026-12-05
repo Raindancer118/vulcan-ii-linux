@@ -196,6 +196,7 @@ pub fn build(gapp: &adw::Application, demo: bool, smoke: bool) {
     refresh();
     app.on_change(refresh);
     app.sync_from_device();
+    app.follow_active_profile();
     win.present();
 
     if smoke {
