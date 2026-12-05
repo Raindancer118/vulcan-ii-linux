@@ -250,6 +250,10 @@ pub fn settings(app: &Rc<App>) -> gtk::Widget {
     bk.append(&row);
     col.append(&bk);
 
+    for c in crate::daemon_ui::cards(app) {
+        col.append(&c);
+    }
+
     let (art, _) = card(
         "SWARM-GRAFIKEN",
         if assets::available() {

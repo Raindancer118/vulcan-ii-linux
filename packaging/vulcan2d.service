@@ -1,0 +1,12 @@
+[Unit]
+Description=Vulcan II (inofficial Linux build): PC-Funktionen, Benachrichtigungen, Auto-Switch
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/vulcan2d
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

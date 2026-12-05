@@ -2,6 +2,7 @@ mod app;
 mod assets;
 mod assign;
 mod colorpick;
+mod daemon_ui;
 mod fx;
 mod hotkey_dialog;
 mod kbview;

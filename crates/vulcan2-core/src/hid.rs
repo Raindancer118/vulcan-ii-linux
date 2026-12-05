@@ -51,6 +51,15 @@ impl Transport for HidTransport {
         self.ctrl.send_feature_report(data).map_err(io_err)
     }
 
+    fn read_input(&mut self, timeout_ms: i32) -> io::Result<Option<Vec<u8>>> {
+        let mut buf = [0u8; 64];
+        let n = self
+            .ctrl
+            .read_timeout(&mut buf, timeout_ms)
+            .map_err(io_err)?;
+        Ok((n > 0).then(|| buf[..n].to_vec()))
+    }
+
     fn write_led(&mut self, frame: &[u8; 65]) -> io::Result<()> {
         self.led.write(frame).map_err(io_err)?;
         Ok(())

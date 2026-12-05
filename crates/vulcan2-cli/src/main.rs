@@ -26,6 +26,8 @@ vulcan2 – ROCCAT Vulcan II unter Linux (inoffiziell)
   functions                     alle belegbaren Funktionen (für ZIEL)
   caps easyshift|capslock       Funktion der Feststelltaste im Profil
   light on|off                  Beleuchtung ein- oder ausschalten
+  target TASTE ZIEL [--layer fn|easyshift]   Ziel für „öffnen“-Funktionen (Programm, Datei, URL)
+  autoswitch [on|off|list|add MUSTER N|remove MUSTER|default N|default off]
   macro TASTE \"TEXT\" [--layer easyshift|fn] [--delay MS] [--repeat N]
   show FARBE [TASTE=FARBE…]     Farben sofort zeigen (nichts wird gespeichert)
   off                           zurück zum gespeicherten Effekt
@@ -236,6 +238,46 @@ fn run(raw: &[String]) -> Res<()> {
             }
             return Ok(());
         }
+        "autoswitch" => {
+            use vulcan2_core::daemon_cfg::{DaemonConfig, Rule};
+            let p = DaemonConfig::path();
+            let mut c = DaemonConfig::load(&p);
+            match (a.pos.get(1).map(|s| s.as_str()), a.pos.get(2), a.pos.get(3)) {
+                (Some("on"), _, _) => c.autoswitch.enabled = true,
+                (Some("off"), _, _) => c.autoswitch.enabled = false,
+                (Some("add"), Some(m), Some(n)) => {
+                    let n = profile_arg(n)? + 1;
+                    c.autoswitch.rules.retain(|r| &r.pattern != m);
+                    c.autoswitch.rules.push(Rule {
+                        pattern: m.clone(),
+                        profile: n,
+                    });
+                }
+                (Some("remove"), Some(m), _) => c.autoswitch.rules.retain(|r| &r.pattern != m),
+                (Some("default"), Some(n), _) if n == "off" => c.autoswitch.default = None,
+                (Some("default"), Some(n), _) => c.autoswitch.default = Some(profile_arg(n)? + 1),
+                (None, _, _) | (Some("list"), _, _) => {
+                    println!(
+                        "Auto-Switch: {}",
+                        if c.autoswitch.enabled { "an" } else { "aus" }
+                    );
+                    for r in &c.autoswitch.rules {
+                        println!("  {:<30} -> Profil {}", r.pattern, r.profile);
+                    }
+                    if let Some(d) = c.autoswitch.default {
+                        println!("  sonst                          -> Profil {d}");
+                    }
+                    return Ok(());
+                }
+                _ => {
+                    return Err(
+                        "autoswitch on|off|list|add MUSTER N|remove MUSTER|default N".into(),
+                    )
+                }
+            }
+            c.save(&p)?;
+            return Ok(());
+        }
         "export" => {
             let f = a.pos.get(1).ok_or("Zieldatei fehlt")?;
             Store::load_or_factory(&path)?.save(std::path::Path::new(f))?;
@@ -396,6 +438,16 @@ fn run(raw: &[String]) -> Res<()> {
                 kb.write_report(&r)?;
             }
             store.save(&path)?;
+        }
+        "target" => {
+            let s = chosen(&a, &mut kb)?;
+            let key = a.pos.get(1).ok_or("Taste fehlt")?.to_lowercase();
+            let t = a.pos.get(2).map(|s| s.as_str()).unwrap_or("");
+            let layer = a.opt("layer").unwrap_or("fn");
+            let p = vulcan2_core::daemon_cfg::DaemonConfig::path();
+            let mut c = vulcan2_core::daemon_cfg::DaemonConfig::load(&p);
+            c.set_target(s + 1, layer, &key, t);
+            c.save(&p)?;
         }
         "caps" => {
             let s = chosen(&a, &mut kb)?;

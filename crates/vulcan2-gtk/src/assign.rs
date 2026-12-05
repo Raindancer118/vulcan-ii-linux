@@ -388,6 +388,12 @@ pub fn build(app: &Rc<App>) -> gtk::Widget {
                         if let Some(a) = act {
                             let t = tab2.get();
                             app2.edit(|p| set_action(p, t, key, a).map(|r| vec![r]));
+                            // „öffnen“-Funktionen brauchen ein Ziel für den Hintergrunddienst
+                            if let Action::Raw([0, 0, code @ (0x01 | 0x05 | 0x06 | 0x07), 0x0b]) = a
+                            {
+                                let layer = if t == Tab::Fn { "fn" } else { "easyshift" };
+                                crate::daemon_ui::ask_target(&app2, b, key, layer, code);
+                            }
                         }
                     });
                     list.append(&b);

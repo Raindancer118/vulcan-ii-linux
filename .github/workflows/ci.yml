@@ -37,7 +37,7 @@ jobs:
       - name: Archiv packen
         run: |
           mkdir dist
-          cp target/release/vulcan2 target/release/vulcan2-gtk packaging/70-vulcan2.rules packaging/de.raindancer118.vulcan2.desktop packaging/de.raindancer118.vulcan2.svg packaging/install.sh dist/
+          cp target/release/vulcan2 target/release/vulcan2-gtk target/release/vulcan2d packaging/vulcan2d.service packaging/70-vulcan2.rules packaging/de.raindancer118.vulcan2.desktop packaging/de.raindancer118.vulcan2.svg packaging/install.sh dist/
           tar -C dist -czf vulcan2-linux-${{ github.ref_name }}-x86_64.tar.gz .
       - uses: softprops/action-gh-release@v2
         with:

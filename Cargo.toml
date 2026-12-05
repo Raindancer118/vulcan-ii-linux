@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/vulcan2-core", "crates/vulcan2-cli", "crates/vulcan2-gtk"]
+members = ["crates/vulcan2-core", "crates/vulcan2-cli", "crates/vulcan2-gtk", "crates/vulcan2-daemon"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 authors = ["Raindancer118"]

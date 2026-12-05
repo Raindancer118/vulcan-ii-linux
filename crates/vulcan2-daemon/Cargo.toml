@@ -1,0 +1,15 @@
+[package]
+name = "vulcan2-daemon"
+description = "Hintergrunddienst für die ROCCAT Vulcan II: PC-Funktionen, Benachrichtigungen, automatischer Profilwechsel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "vulcan2d"
+path = "src/main.rs"
+
+[dependencies]
+vulcan2-core = { path = "../vulcan2-core" }

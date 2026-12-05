@@ -51,6 +51,10 @@ pub trait Transport {
     fn set_feature(&mut self, data: &[u8]) -> io::Result<()>;
     /// Output-Report auf dem LED-Interface, Byte 0 ist die Report-ID 0.
     fn write_led(&mut self, frame: &[u8; 65]) -> io::Result<()>;
+    /// Wartet höchstens `timeout_ms` auf einen Input-Report des Steuer-Interfaces
+    fn read_input(&mut self, _timeout_ms: i32) -> io::Result<Option<Vec<u8>>> {
+        Ok(None)
+    }
 }
 
 const READY_POLLS: usize = 100;
@@ -80,6 +84,17 @@ impl<T: Transport> Vulcan2<T> {
 
     pub fn transport(&self) -> &T {
         &self.transport
+    }
+
+    /// Nächste Meldung der Tastatur (Profil per Taste, PC-Funktion …), `None` nach Ablauf
+    pub fn next_event(
+        &mut self,
+        timeout_ms: i32,
+    ) -> Result<Option<crate::events::DeviceEvent>, Error> {
+        Ok(self
+            .transport
+            .read_input(timeout_ms)?
+            .and_then(|r| crate::events::parse(&r)))
     }
 
     pub fn info(&mut self) -> Result<Info, Error> {

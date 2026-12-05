@@ -1,4 +1,6 @@
+pub mod daemon_cfg;
 pub mod device;
+pub mod events;
 pub mod functions;
 pub mod hid;
 pub mod keys;

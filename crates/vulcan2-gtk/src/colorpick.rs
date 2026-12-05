@@ -82,7 +82,7 @@ const MAX_SAVED: usize = 16;
 
 type Listeners = Rc<RefCell<Vec<Box<dyn Fn(Rgb)>>>>;
 /// Selbstverweis, damit ein Rechtsklick die Leiste neu aufbauen kann
-type Rebuild = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
+pub(crate) type Rebuild = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
 #[derive(Clone)]
 pub struct ColorPicker {
