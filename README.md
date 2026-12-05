@@ -5,10 +5,7 @@
 **Everything Swarm II does for the ROCCAT Vulcan II, running natively on Linux.**<br>
 No Windows, no Wine, no cloud account. Profiles, remapping, macros and lighting, straight over USB.
 
-[![CI](https://github.com/Raindancer118/vulcan-ii-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/Raindancer118/vulcan-ii-linux/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Raindancer118/vulcan-ii-linux?color=e6e8eb&labelColor=16171a)](https://github.com/Raindancer118/vulcan-ii-linux/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-e6e8eb?labelColor=16171a)](LICENSE)
-![Linux](https://img.shields.io/badge/Linux-GTK4%20%C2%B7%20Rust-e6e8eb?labelColor=16171a)
+[![CI](https://github.com/Raindancer118/vulcan-ii-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/Raindancer118/vulcan-ii-linux/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Raindancer118/vulcan-ii-linux?color=e6e8eb&labelColor=16171a)](https://github.com/Raindancer118/vulcan-ii-linux/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-e6e8eb?labelColor=16171a)](LICENSE) ![Linux](https://img.shields.io/badge/Linux-GTK4%20%C2%B7%20Rust-e6e8eb?labelColor=16171a)
 
 <img src="docs/img/preview.gif" alt="Live lighting preview: Colorwave running across the keyboard" width="720">
 
