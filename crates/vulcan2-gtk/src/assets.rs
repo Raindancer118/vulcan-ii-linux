@@ -4,12 +4,7 @@ use std::path::PathBuf;
 use vulcan2_core::lighting::Effect;
 
 pub fn dir() -> PathBuf {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
-        });
-    base.join("vulcan2")
+    vulcan2_core::profile::data_dir()
 }
 
 fn existing(p: PathBuf) -> Option<PathBuf> {

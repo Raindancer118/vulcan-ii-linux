@@ -827,14 +827,14 @@ checksum = "03c2856837ef78f57382f06b2b8563a2f512f7185d732608fd9176cb3b8edf0e"
 
 [[package]]
 name = "vulcan2-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "vulcan2-core",
 ]
 
 [[package]]
 name = "vulcan2-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hidapi",
  "serde",
@@ -843,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "vulcan2-gtk"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gtk4",
  "libadwaita",

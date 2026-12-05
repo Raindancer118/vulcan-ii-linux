@@ -18,6 +18,16 @@ const FACTORY_MZONE: &str = "0b35000000490c00004a0c00004b0c00004c0c00004d0c00004
 const FACTORY_EASY_SHIFT: &str = "0c590000001e0c00001f0c0000200c0000210c0000220c0000140c00001a0c0000080c0000150c0000170c0000040c0000160c0000070c0000090c00000a0c00001d0c00001b0c0000060c0000190c0000050c00002c0c1f03";
 const FACTORY_CAPS: &str = "070b0000000b0a00002700";
 
+/// `$XDG_DATA_HOME/vulcan2`, sonst `~/.local/share/vulcan2`
+pub fn data_dir() -> PathBuf {
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
+        });
+    base.join("vulcan2")
+}
+
 pub fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
@@ -214,12 +224,7 @@ impl Store {
     }
 
     pub fn default_path() -> PathBuf {
-        let base = std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
-            });
-        base.join("vulcan2/profiles.json")
+        data_dir().join("profiles.json")
     }
 
     pub fn load(path: &Path) -> Result<Store, String> {

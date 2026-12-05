@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Vulcan II (inofficial Linux build)
+Comment=Tastenbelegung, Makros, Profile und Beleuchtung der ROCCAT Vulcan II
+Exec=vulcan2-gtk
+Icon=de.raindancer118.vulcan2
+Categories=Settings;HardwareSettings;
+Keywords=roccat;vulcan;swarm;keyboard;tastatur;rgb;
+StartupWMClass=de.raindancer118.vulcan2
