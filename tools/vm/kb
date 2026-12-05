@@ -1,0 +1,10 @@
+#!/bin/sh
+# kb in|out: Vulcan II an die VM geben bzw. zurück an den Host
+d=$(dirname "$(realpath "$0")")
+id=$("$d/vbm" list usbhost 2>/dev/null | awk '/^UUID:/{u=$2} /ProductId:.*2F4E/{print u; exit}')
+[ -n "$id" ] || { echo "Vulcan II nicht gefunden" >&2; exit 1; }
+case "$1" in
+in) "$d/vbm" controlvm win11-tacita usbattach "$id";;
+out) "$d/vbm" controlvm win11-tacita usbdetach "$id";;
+*) echo "kb in|out" >&2; exit 2;;
+esac

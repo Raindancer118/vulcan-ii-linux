@@ -1,0 +1,3 @@
+#!/bin/sh
+# mark TEXT: Zeitmarke für den laufenden Mitschnitt
+echo "$(date +%s.%N) $*" >> "$(dirname "$(realpath "$0")")/../captures/session.marks"

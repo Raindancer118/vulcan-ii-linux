@@ -1,7 +1,7 @@
 #!/bin/sh
 # vclick X Y [shot.png]: Klick im Gast (elevated, wegen UIPI), danach Screenshot
 d=$(realpath "$(dirname "$0")")
-sed "s/^param.*/\$x=$1; \$y=$2/" ~/VMs/win11-tacita/bin/click.ps1 > "$d/clk.ps1"
+{ echo "\$x=$1; \$y=$2"; cat "$d/clk-template.ps1"; } > "$d/clk.ps1"
 printf "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','C:\\\\Users\\\\tom\\\\clk.ps1'\n" > "$d/clkw.ps1"
 ~/VMs/win11-tacita/bin/g copyto --target-directory 'C:\Users\tom\' "$d/clk.ps1"
 T=20000 ~/VMs/win11-tacita/bin/psf "$d/clkw.ps1" >/dev/null

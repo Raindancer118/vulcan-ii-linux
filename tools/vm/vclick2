@@ -1,0 +1,7 @@
+#!/bin/sh
+# vclick2 X Y [shot]: Klick ohne Elevation (für nicht-elevated Fenster), mit Hover-Bewegung
+d=$(realpath "$(dirname "$0")")
+{ echo "\$x=$1; \$y=$2"; cat "$d/clk-template.ps1"; } > "$d/clk.ps1"
+T=20000 ~/VMs/win11-tacita/bin/psf "$d/clk.ps1" >/dev/null
+sleep "${W:-2}"
+VBoxManage controlvm win11-tacita screenshotpng "$d/${3:-s.png}"

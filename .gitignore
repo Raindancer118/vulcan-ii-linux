@@ -2,3 +2,13 @@ target/
 tools/vm/cs.ps1
 tools/vm/clk.ps1
 tools/vm/clkw.ps1
+tools/vm/pse-run.ps1
+captures/*.pcap
+captures/*.pcap.stop
+captures/*.log
+tools/vm/s*.png
+tools/vm/*.ps1
+!tools/vm/capstart.ps1
+!tools/vm/capstop.ps1
+!tools/vm/clk-template.ps1
+__pycache__/

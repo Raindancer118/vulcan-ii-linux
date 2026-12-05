@@ -1,0 +1,4 @@
+#!/bin/sh
+# VBoxManage mit Gruppe vboxusers (nötig für USB-Durchreichen, ohne Neuanmeldung)
+q=""; for a in "$@"; do q="$q '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"; done
+echo "VBoxManage$q" | newgrp vboxusers

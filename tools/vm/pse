@@ -1,0 +1,9 @@
+#!/bin/sh
+# pse datei.ps1: Skript im Gast elevated ausführen, Ausgabe anzeigen
+d=$(dirname "$(realpath "$0")"); f=$(basename "$1")
+~/VMs/win11-tacita/bin/g copyto --target-directory 'C:\Users\tom\' "$(realpath "$1")" || exit 1
+cat > "$d/pse-run.ps1" <<EOP
+Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command','& C:\\Users\\tom\\$f *> C:\\Users\\tom\\pse.out'
+Get-Content C:\\Users\\tom\\pse.out
+EOP
+T=${T:-120000} ~/VMs/win11-tacita/bin/psf "$d/pse-run.ps1" | iconv -f cp850 -t utf-8
