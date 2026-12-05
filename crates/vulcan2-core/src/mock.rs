@@ -24,7 +24,10 @@ impl Transport for MockTransport {
         let q = self.feature_replies.get_mut(&id).filter(|q| !q.is_empty());
         match q {
             Some(q) => Ok(q.remove(0)),
-            None => Err(io::Error::new(io::ErrorKind::BrokenPipe, format!("keine Antwort für 0x{id:02x}"))),
+            None => Err(io::Error::new(
+                io::ErrorKind::BrokenPipe,
+                format!("keine Antwort für 0x{id:02x}"),
+            )),
         }
     }
 

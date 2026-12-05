@@ -12,7 +12,11 @@ pub struct HidTransport {
 
 fn io_err(e: hidapi::HidError) -> io::Error {
     let s = e.to_string();
-    let kind = if s.contains("ermission") { io::ErrorKind::PermissionDenied } else { io::ErrorKind::Other };
+    let kind = if s.contains("ermission") {
+        io::ErrorKind::PermissionDenied
+    } else {
+        io::ErrorKind::Other
+    };
     io::Error::new(kind, s)
 }
 
@@ -21,11 +25,16 @@ impl HidTransport {
         let api = HidApi::new().map_err(io_err)?;
         let find = |iface: i32| {
             api.device_list()
-                .find(|d| d.vendor_id() == VID && d.product_id() == PID && d.interface_number() == iface)
+                .find(|d| {
+                    d.vendor_id() == VID && d.product_id() == PID && d.interface_number() == iface
+                })
                 .ok_or(Error::NoDevice)
                 .and_then(|d| d.open_device(&api).map_err(|e| Error::Io(io_err(e))))
         };
-        Ok(HidTransport { ctrl: find(CTRL_INTERFACE)?, led: find(LED_INTERFACE)? })
+        Ok(HidTransport {
+            ctrl: find(CTRL_INTERFACE)?,
+            led: find(LED_INTERFACE)?,
+        })
     }
 }
 

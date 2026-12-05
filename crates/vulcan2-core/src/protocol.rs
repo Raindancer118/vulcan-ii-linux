@@ -8,10 +8,23 @@ pub const PID: u16 = 0x2f4e;
 pub const CTRL_INTERFACE: i32 = 1;
 /// 64-Byte-Output-Reports für Direct-Mode-Farben
 pub const LED_INTERFACE: i32 = 3;
+/// Die Tastatur hat fünf Profile (0–4).
+pub const PROFILES: u8 = 5;
+
+/// Codes für Report 0x04, die festlegen, was als Nächstes gelesen wird
+pub mod select {
+    pub const STANDARD_KEYS: u8 = 0xa0;
+    pub const MZONE: u8 = 0xa4;
+    pub const EASY_SHIFT: u8 = 0xa5;
+    pub const LIGHTING: u8 = 0xb0;
+    pub const CHECK_CODE: u8 = 0xb1;
+}
 
 pub mod report {
     /// `[04, status, ..]`, status 1 = bereit für den nächsten Befehl
     pub const STATUS: u8 = 0x04;
+    /// `[05 04 aktiv anzahl]`
+    pub const PROFILE: u8 = 0x05;
     pub const INFO: u8 = 0x09;
     pub const INFO_LEN: usize = 9;
     /// `[0e, 05, an, 00, 00]` schaltet den Direct-Mode
@@ -36,7 +49,10 @@ impl Info {
         if raw.len() < 7 || raw[0] != report::INFO {
             return None;
         }
-        Some(Info { firmware: raw[2], layout: Layout::from_code(raw[6]) })
+        Some(Info {
+            firmware: raw[2],
+            layout: Layout::from_code(raw[6]),
+        })
     }
 
     pub fn firmware_string(&self) -> String {

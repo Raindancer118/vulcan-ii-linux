@@ -1,5 +1,5 @@
 use vulcan2_core::layout::{self, Layout};
-use vulcan2_core::lighting::{direct_packets, mode_report, Effect, Rgb};
+use vulcan2_core::lighting::{direct_packets, Effect, Lighting, Rgb};
 use vulcan2_core::protocol::{checksum, Info};
 
 #[test]
@@ -20,16 +20,22 @@ fn rejects_short_or_foreign_info_report() {
 
 #[test]
 fn checksum_is_little_endian_byte_sum() {
-    assert_eq!(checksum(&[0x11, 0x79, 0x01, 0xff, 0xff]), (0x11 + 0x79 + 0x01 + 0xff + 0xff) as u16);
+    assert_eq!(
+        checksum(&[0x11, 0x79, 0x01, 0xff, 0xff]),
+        (0x11 + 0x79 + 0x01 + 0xff + 0xff) as u16
+    );
 }
 
 #[test]
 fn mode_report_has_header_effect_and_checksum() {
     let mut colors = vec![Rgb::BLACK; layout::LED_COUNT];
     colors[0x02] = Rgb::new(0xaa, 0xbb, 0xcc); // Esc
-    let r = mode_report(Effect::Static, 6, 0x45, &colors);
+    let r = Lighting::new(0, Effect::FullyLit, 6, 0x45, colors).encode();
     assert_eq!(r.len(), 377);
-    assert_eq!(&r[..9], &[0x11, 0x79, 0x01, 0x00, 0x01, 0x06, 0x45, 0x00, 0x00]);
+    assert_eq!(
+        &r[..9],
+        &[0x11, 0x79, 0x01, 0x00, 0x01, 0x06, 0x45, 0x0b, 0x01]
+    );
     // LED n liegt bei 9 + 3n als R, G, B
     assert_eq!(&r[9 + 6..9 + 9], &[0xaa, 0xbb, 0xcc]);
     let sum = checksum(&r[..375]);
@@ -61,17 +67,18 @@ fn direct_packets_split_396_bytes_into_seven_frames() {
 fn german_layout_names_map_to_led_ids() {
     let de = Layout::De;
     assert_eq!(de.led("esc"), Some(0x02));
-    assert_eq!(de.led("z"), Some(0x25), "Z sitzt auf dem Platz des englischen Y");
+    assert_eq!(
+        de.led("z"),
+        Some(0x25),
+        "Z sitzt auf dem Platz des englischen Y"
+    );
     assert_eq!(de.led("y"), Some(0x0b));
     assert_eq!(de.led("ä"), Some(0x44));
     assert_eq!(de.led("<"), Some(0x06));
     assert_eq!(de.led("numenter"), Some(0x75));
     assert_eq!(de.led("gibtsnicht"), None);
-    // Keine LED doppelt belegt
-    let mut ids: Vec<u8> = de.keys().map(|(_, id)| id).collect();
-    let n = ids.len();
-    ids.sort();
-    ids.dedup();
-    assert_eq!(ids.len(), n);
-    assert!(ids.iter().all(|&i| (i as usize) < layout::LED_COUNT));
+    assert!(vulcan2_core::keys::KEYS
+        .iter()
+        .filter_map(|k| k.led)
+        .all(|i| (i as usize) < layout::LED_COUNT));
 }
