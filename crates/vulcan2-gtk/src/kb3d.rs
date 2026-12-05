@@ -13,6 +13,8 @@ use vulcan2_core::keys::{Key, GRID_H, GRID_W, KEYS};
 
 type P3 = [f64; 3];
 type P2 = (f64, f64);
+/// Oberseiten der Kappen für Klicks, von hinten nach vorn
+type Hits = Rc<RefCell<Vec<(&'static str, [P2; 4])>>>;
 
 /// Höhen in Raster-Einheiten (eine Taste ist 4 breit)
 const PLATE_TOP: f64 = 0.0;
@@ -83,7 +85,7 @@ pub struct Keyboard3d {
     pub area: gtk::DrawingArea,
     pub model: Rc<RefCell<Model>>,
     cam: Rc<Cell<Camera>>,
-    hits: Rc<RefCell<Vec<(&'static str, [P2; 4])>>>,
+    hits: Hits,
 }
 
 impl Clone for Keyboard3d {
