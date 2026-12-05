@@ -17,6 +17,22 @@ fn xdg_dir(name: &str) -> Cmd {
 }
 
 /// Kandidaten für eine PC-Funktion. `None`: unbekannt oder ohne Ziel nicht ausführbar.
+/// Terminals in Vorzugsreihenfolge; $TERMINAL nur, wenn wirklich gesetzt
+fn terminals() -> Vec<Cmd> {
+    let mut v: Vec<Cmd> = std::env::var("TERMINAL")
+        .ok()
+        .filter(|t| !t.trim().is_empty())
+        .map(|t| t.split_whitespace().map(String::from).collect())
+        .into_iter()
+        .collect();
+    for t in [
+        "ghostty", "kitty", "alacritty", "wezterm", "foot", "konsole", "gnome-terminal", "xterm",
+    ] {
+        v.push(c(&[t]));
+    }
+    v
+}
+
 pub fn commands(code: u8, target: Option<&str>) -> Option<Vec<Cmd>> {
     let t = target.filter(|t| !t.trim().is_empty());
     Some(match code {
@@ -51,8 +67,13 @@ pub fn commands(code: u8, target: Option<&str>) -> Option<Vec<Cmd>> {
             c(&["plasma-systemmonitor"]),
             c(&["gnome-system-monitor"]),
             c(&["missioncenter"]),
-            c(&["sh", "-c", "${TERMINAL:-kitty} -e htop"]),
-        ],
+        ]
+        .into_iter()
+        .chain(terminals().into_iter().map(|mut t| {
+            t.extend(["-e".into(), "htop".into()]);
+            t
+        }))
+        .collect(),
         0x2a => vec![
             c(&["kcmshell6", "kcm_kscreen"]),
             c(&["gnome-control-center", "display"]),
@@ -69,15 +90,7 @@ pub fn commands(code: u8, target: Option<&str>) -> Option<Vec<Cmd>> {
             c(&["kcmshell6", "kcm_pulseaudio"]),
             c(&["gnome-control-center", "sound"]),
         ],
-        0x37 => vec![
-            c(&["sh", "-c", "exec \"$TERMINAL\""]),
-            c(&["kitty"]),
-            c(&["alacritty"]),
-            c(&["foot"]),
-            c(&["konsole"]),
-            c(&["gnome-terminal"]),
-            c(&["xterm"]),
-        ],
+        0x37 => terminals(),
         _ => return None,
     })
 }
@@ -134,6 +147,14 @@ mod tests {
             commands(0x01, Some("firefox --new-window")).unwrap()[0],
             c(&["sh", "-c", "firefox --new-window"])
         );
+    }
+
+    #[test]
+    fn terminal_candidates_name_real_programs() {
+        // Ein „sh -c $TERMINAL“ ohne gesetzte Variable darf nicht als gestartet gelten
+        let cands = commands(0x37, None).unwrap();
+        assert!(cands.iter().all(|c| c[0] != "sh"), "{cands:?}");
+        assert!(cands.iter().any(|c| c[0] == "ghostty"));
     }
 
     #[test]

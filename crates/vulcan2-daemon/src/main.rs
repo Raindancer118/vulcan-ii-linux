@@ -35,13 +35,20 @@ fn spawn(cmd: &[String]) -> bool {
     if cmd.is_empty() || !in_path(&cmd[0]) {
         return false;
     }
-    Command::new(&cmd[0])
+    match Command::new(&cmd[0])
         .args(&cmd[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .is_ok()
+    {
+        // Abwarten, sonst bleiben Zombies stehen
+        Ok(mut child) => {
+            std::thread::spawn(move || child.wait());
+            true
+        }
+        Err(_) => false,
+    }
 }
 
 fn notify(cfg: &DaemonConfig, title: &str, body: &str) {
@@ -52,7 +59,7 @@ fn notify(cfg: &DaemonConfig, title: &str, body: &str) {
             "-i",
             "de.raindancer118.vulcan2",
             "-t",
-            "1500",
+            "2500",
             title,
             body,
         ];
@@ -94,7 +101,9 @@ fn handle(ev: DeviceEvent, active: &AtomicU8) {
             let target = found.and_then(|(k, l)| cfg.target_for(slot + 1, l, k));
             match host::commands(code, target) {
                 Some(cands) => {
-                    if !cands.iter().any(|c| spawn(c)) {
+                    if let Some(c) = cands.iter().find(|c| spawn(c)) {
+                        log(&format!("Funktion 0x{code:02x}: {}", c.join(" ")));
+                    } else {
                         log(&format!(
                             "Funktion 0x{code:02x}: kein passendes Programm gefunden"
                         ));
@@ -105,6 +114,8 @@ fn handle(ev: DeviceEvent, active: &AtomicU8) {
                 )),
             }
         }
+        // 0xfb meldet jeden Tastendruck, nie protokollieren
+        DeviceEvent::Other(0xfb) => {}
         DeviceEvent::Other(t) => log(&format!("Meldung 0x{t:02x} ignoriert")),
     }
 }
